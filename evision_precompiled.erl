@@ -96,8 +96,9 @@ get_target() ->
     TRIPLET = io_lib:fwrite("~s-~s-~s", [ARCH, OS, ABI]),
     TRIPLET.
 
+%% Precompiled binaries are built for NIF version 2.16, which later versions load too
 get_nif_version() ->
-    erlang:system_info(nif_version).
+    "2.16".
 
 get_expected_checksum(TarballFilename) ->
     Map = checksum:checksum(),
