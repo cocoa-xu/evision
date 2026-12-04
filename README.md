@@ -38,6 +38,13 @@ def deps do
 end
 ```
 
+Erlang projects can add it to `rebar.config` instead. rebar3 builds don't use the Elixir dependencies that hex.pm lists for `evision`, so override them:
+
+```erlang
+{deps, [{evision, "~> 1.0"}]}.
+{overrides, [{override, evision, [{deps, []}]}]}.
+```
+
 ### Use Precompiled Library (Default)
 The following environment variables can be set based on your needs.
 
