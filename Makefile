@@ -238,8 +238,10 @@ $(C_SRC_HEADERS_TXT): $(HEADERS_TXT)
 	fi
 
 $(OPENCV_CONFIG_CMAKE):
-	@cd "$(CMAKE_OPENCV_BUILD_DIR)" && make install
-	@ if [ "$$(uname -s)" = "Darwin" ]; then \
+	@ if [ "$(EVISION_PREFER_PRECOMPILED)" != "true" ]; then \
+		cd "$(CMAKE_OPENCV_BUILD_DIR)" && make install ; \
+	fi
+	@ if [ "$(EVISION_PREFER_PRECOMPILED)" != "true" ] && [ "$$(uname -s)" = "Darwin" ]; then \
 		echo "[+] post-install: relocating Homebrew-hardcoded dylib deps" ; \
 		for dylib in "$(PRIV_DIR)/lib/"libopencv_*.dylib; do \
 			[ -f "$$dylib" ] || continue ; \
