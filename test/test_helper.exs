@@ -110,6 +110,8 @@ ExUnit.configure(
     require_ffmpeg: true,
     require_cuda: true,
     require_tesseract: true,
+    # needs Erlang/OTP 28.3+ with crypto linked against OpenSSL 3.5+
+    pqc: :x25519mlkem768 not in :ssl.groups(),
     # opens real windows
     highgui: true,
     wx: true,
