@@ -8,6 +8,9 @@
 -define(EVISION_DLL_FILE, "priv/evision.dll").
 -define(ERLANG_GENERATED_SOURCE_DIR, "src/generated").
 -define(PRECOMPILED_LOCK_STALE_SECONDS, 3600).
+-define(PQC_GROUPS, [x25519mlkem768, secp256r1mlkem768, secp384r1mlkem1024, mlkem512, mlkem768, mlkem1024]).
+-define(REDIRECT_STATUSES, [301, 302, 303, 307, 308]).
+-define(MAX_REDIRECTS, 4).
 
 -include_lib("kernel/include/file.hrl").
 
@@ -235,7 +238,7 @@ download_precompiled_binary(URL, CacheTo, ChecksumAlgo) ->
             io:fwrite("[INFO] Precompiled binary tarball downloaded and saved to ~s, ~s=~s~n", [FullPath, ChecksumAlgo, Checksum]),
             {FullPath, ChecksumAlgo, Checksum};
         {error, DownloadError} ->
-            io:fwrite("[ERROR] Cannot download precompiled binary from ~p: ~p~n", [URL, DownloadError]),
+            io:fwrite("[ERROR] ~ts~n", [DownloadError]),
             {CacheTo, nil, nil}
     end.
 
@@ -326,15 +329,111 @@ ssl_options() ->
 do_download(URL) ->
     application:ensure_started(inets),
     ssl:start(),
-    Request = {URL, []},
-    case httpc:request(get, Request, [{ssl, ssl_options()}], [{body_format, binary}, {max_header_size, 65536}]) of
-        {ok, {{_, 200, _}, _, Body}} ->
-          {ok, Body};
-        {error, Reason} ->
-          {error, Reason};
-        Err ->
-            {error, lists:flatten(io_lib:fwrite("Cannot download file from ~s: ~p~n", [URL, Err]))}
+    {Mode, Groups} = pqc_config(),
+    case pqc_ssl_options(Mode, Groups, ssl_capabilities()) of
+        {ok, PQCOptions} -> fetch(URL, Mode, ssl_options() ++ PQCOptions);
+        {error, _} = Error -> Error
     end.
+
+pqc_config() ->
+    {pqc_mode(os:getenv("EVISION_PQC", "")), pqc_groups(os:getenv("EVISION_PQC_GROUPS", ""))}.
+
+pqc_mode("") -> prefer;
+pqc_mode("prefer") -> prefer;
+pqc_mode("only") -> only;
+pqc_mode("off") -> off;
+pqc_mode(Mode) ->
+    throw({invalid_config, io_lib:format("Expected EVISION_PQC to be prefer, only or off, got: ~p", [Mode])}).
+
+pqc_groups("") ->
+    [x25519mlkem768];
+pqc_groups(Value) ->
+    Names = [atom_to_list(Group) || Group <- ?PQC_GROUPS],
+    Groups = [string:trim(Group) || Group <- string:split(Value, ",", all)],
+    case lists:all(fun(Group) -> lists:member(Group, Names) end, Groups) of
+        true ->
+            [list_to_existing_atom(Group) || Group <- Groups];
+        false ->
+            throw({invalid_config, io_lib:format(
+                "Expected EVISION_PQC_GROUPS to be a comma-separated list of ~ts, got: ~p",
+                [lists:join(", ", Names), Value]
+            )})
+    end.
+
+ssl_capabilities() ->
+    #{
+        available => ssl:groups(),
+        default => ssl:groups(default),
+        tls13 => lists:member('tlsv1.3', proplists:get_value(supported, ssl:versions()))
+    }.
+
+pqc_ssl_options(off, _Groups, _Capabilities) ->
+    {ok, []};
+pqc_ssl_options(prefer, Groups, #{available := Available, default := Default, tls13 := true}) ->
+    case [Group || Group <- Groups, lists:member(Group, Available)] of
+        [] -> {ok, []};
+        Supported -> {ok, [{supported_groups, Supported ++ (Default -- Supported)}]}
+    end;
+%% ssl rejects supported_groups when TLS 1.3 is disabled
+pqc_ssl_options(prefer, _Groups, #{tls13 := false}) ->
+    {ok, []};
+pqc_ssl_options(only, Groups, #{available := Available}) ->
+    case [Group || Group <- Groups, lists:member(Group, Available)] of
+        [] ->
+            [{_Name, _Version, CryptoLibrary} | _] = crypto:info_lib(),
+            {error, io_lib:format(
+                "The post-quantum TLS mode is only, but Erlang/OTP ~s with ~s supports none of ~p "
+                "(Erlang/OTP 28.3+ with OpenSSL 3.5+ is required)",
+                [erlang:system_info(otp_release), CryptoLibrary, Groups]
+            )};
+        Supported ->
+            {ok, [{versions, ['tlsv1.3']}, {supported_groups, Supported}]}
+    end.
+
+%% httpc's autoredirect follows redirects to plain http. Unlike in mix.exs, the default profile is
+%% fine: this runs in its own VM, so no connection opened with other TLS options can be reused.
+fetch(URL, only, SSLOptions) ->
+    fetch_https_only(URL, SSLOptions, ?MAX_REDIRECTS);
+fetch(URL, _Mode, SSLOptions) ->
+    handle_response(request(URL, [{ssl, SSLOptions}]), URL).
+
+fetch_https_only(URL, SSLOptions, RedirectsLeft) ->
+    case uri_string:parse(URL) of
+        #{scheme := "https"} ->
+            case request(URL, [{ssl, SSLOptions}, {autoredirect, false}]) of
+                {ok, {{_, Status, _}, Headers, _}} = Response when RedirectsLeft > 0 ->
+                    case lists:member(Status, ?REDIRECT_STATUSES) andalso lists:keyfind("location", 1, Headers) of
+                        {_, Location} ->
+                            fetch_https_only(uri_string:resolve(Location, URL), SSLOptions, RedirectsLeft - 1);
+                        false ->
+                            handle_response(Response, URL)
+                    end;
+                {error, Reason} ->
+                    {error, io_lib:format(
+                        "Cannot download file from ~ts: ~0p. The post-quantum TLS mode is only, "
+                        "so the server must support one of ~p.",
+                        [URL, Reason, proplists:get_value(supported_groups, SSLOptions)]
+                    )};
+                Response ->
+                    handle_response(Response, URL)
+            end;
+        _ ->
+            {error, io_lib:format(
+                "Cannot download file from ~ts: the post-quantum TLS mode is only, "
+                "so only https URLs are allowed.",
+                [URL]
+            )}
+    end.
+
+request(URL, HTTPOptions) ->
+    httpc:request(get, {URL, []}, HTTPOptions, [{body_format, binary}, {max_header_size, 65536}]).
+
+handle_response({ok, {{_, 200, _}, _Headers, Body}}, _URL) ->
+    {ok, Body};
+handle_response({ok, {{_, Status, _}, _Headers, _Body}}, URL) ->
+    {error, io_lib:format("Cannot download file from ~ts: ~p.", [URL, Status])};
+handle_response({error, Reason}, URL) ->
+    {error, io_lib:format("Cannot download file from ~ts: ~0p.", [URL, Reason])}.
 
 is_already_installed() ->
     case string:find(get_target(), "windows-msvc") of
@@ -345,6 +444,16 @@ is_already_installed() ->
     end.
 
 install_precompiled_binary_if_available() ->
+    try
+        install_precompiled_binary()
+    catch
+        throw:{invalid_config, Message} ->
+            io:fwrite("[ERROR] ~ts~n", [Message]),
+            %% Compiling from source can't fix the configuration, so the Makefile stops on 2
+            erlang:halt(2)
+    end.
+
+install_precompiled_binary() ->
     case is_already_installed() of
         false ->
             case is_precompiled_binary_available() of

@@ -258,6 +258,7 @@ $(OPENCV_CONFIG_CMAKE):
 opencv: $(C_SRC_HEADERS_TXT)
 	@echo > /dev/null
 
+# evision_precompiled exits with 2 on an invalid configuration, which compiling from source can't fix
 $(EVISION_SO): $(C_SRC_HEADERS_TXT) $(OPENCV_CONFIG_CMAKE)
 	@ mkdir -p "$(EVISION_PRECOMPILED_CACHE_DIR)"
 	@ mkdir -p "$(PRIV_DIR)"
@@ -269,6 +270,7 @@ $(EVISION_SO): $(C_SRC_HEADERS_TXT) $(OPENCV_CONFIG_CMAKE)
 			erlc evision_precompiled.erl && \
 			erl -noshell -s evision_precompiled install_precompiled_binary_if_available -s init stop ; } || \
 		{ \
+			if [ $$? -eq 2 ]; then exit 2; fi ; \
 		 	DEFAULT_JOBS=$(shell erl -noshell -eval "io:format('~p~n',[erlang:system_info(logical_processors_online)]), halt().") \
 			$(EVISION_MAKE) EVISION_PREFER_PRECOMPILED=false EVISION_COMPILE_WITH_REBAR=true ; } ; \
 	fi
