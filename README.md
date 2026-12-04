@@ -238,6 +238,8 @@ The same settings can go in your config, and the environment variables take prec
 config :evision, :pqc, mode: :only, groups: [:secp384r1mlkem1024, :x25519mlkem768]
 ```
 
+rebar3 builds read only the environment variables, and compile from source when they can't download the precompiled binaries, including with `only`.
+
 </details>
 
 
