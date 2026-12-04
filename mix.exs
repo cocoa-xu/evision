@@ -516,7 +516,7 @@ defmodule Mix.Tasks.Compile.EvisionPrecompiled do
         raise RuntimeError, "Cannot download file from #{url}: #{status_code}."
 
       {:error, reason} ->
-        raise RuntimeError, "Cannot download file from #{url}: #{reason}."
+        raise RuntimeError, "Cannot download file from #{url}: #{inspect(reason)}."
     end
   end
 
