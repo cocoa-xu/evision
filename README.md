@@ -215,6 +215,29 @@ $Env:EVISION_CUDA_RUNTIME_DIR="C:/PATH WITH SPACE/TO/YOUR/CUDA/RUNTIME/BIN"
 export EVISION_PRECOMPILED_CACHE_DIR="$(pwd)/.cache"
 ```
 
+#### EVISION_PQC
+```shell
+# optional.
+## how precompiled downloads use post-quantum key exchange
+##
+## prefer: post-quantum key exchange when Erlang/OTP supports it (default)
+## only:   download only over TLS 1.3 with post-quantum key exchange,
+##         and only from https URLs, including redirects
+## off:    leave the key exchange to the Erlang/OTP defaults
+export EVISION_PQC=only
+
+## post-quantum groups in order of preference, defaults to x25519mlkem768
+export EVISION_PQC_GROUPS="secp384r1mlkem1024,x25519mlkem768"
+```
+
+Post-quantum key exchange requires Erlang/OTP 28.3+ with `:crypto` linked against OpenSSL 3.5+. With `prefer`, servers that don't support it get classical key exchange. With `only`, the download fails instead. github.com, which hosts the precompiled binaries, doesn't support it yet, so `only` can't download them for now. Set `EVISION_PREFER_PRECOMPILED=false` to compile from source instead.
+
+The same settings can go in your config, and the environment variables take precedence:
+
+```elixir
+config :evision, :pqc, mode: :only, groups: [:secp384r1mlkem1024, :x25519mlkem768]
+```
+
 </details>
 
 
