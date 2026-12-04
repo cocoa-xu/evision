@@ -427,36 +427,196 @@ defmodule Mix.Tasks.Compile.EvisionPrecompiled do
     end
   end
 
-  def download!(url) do
-    opts = [body_format: :binary, max_header_size: 65_536]
-    arg = {url, []}
-    http_options = [ssl: ssl_options()]
+  @pqc_modes [:prefer, :only, :off]
+  @pqc_groups [
+    :x25519mlkem768,
+    :secp256r1mlkem768,
+    :secp384r1mlkem1024,
+    :mlkem512,
+    :mlkem768,
+    :mlkem1024
+  ]
+  @pqc_only_profile :evision_pqc_only
+  @redirect_statuses [301, 302, 303, 307, 308]
+  @max_redirects 4
 
+  def download!(url) do
+    {mode, groups} = pqc_config()
+    pqc_options = pqc_ssl_options(mode, groups, ssl_capabilities())
+    profile = httpc_profile(mode)
+    set_proxies(profile)
+
+    Mix.shell().info("Downloading precompiled tarball from: #{url}")
+    fetch(url, mode, ssl_options() ++ pqc_options, profile)
+  end
+
+  @doc false
+  def pqc_config do
+    config = Application.get_env(:evision, :pqc, [])
+
+    with true <- Keyword.keyword?(config),
+         {:ok, config} <- Keyword.validate(config, mode: :prefer, groups: [:x25519mlkem768]) do
+      {pqc_mode(config[:mode]), pqc_groups(config[:groups])}
+    else
+      _ ->
+        Mix.raise(
+          "Expected config :evision, :pqc to be a keyword list with :mode and :groups, " <>
+            "got: #{inspect(config)}"
+        )
+    end
+  end
+
+  defp pqc_mode(configured) do
+    mode =
+      case System.get_env("EVISION_PQC", "") do
+        "" -> configured
+        mode -> String.to_atom(mode)
+      end
+
+    if mode in @pqc_modes do
+      mode
+    else
+      Mix.raise(
+        "Expected :mode in config :evision, :pqc or EVISION_PQC to be " <>
+          ":prefer, :only or :off, got: #{inspect(mode)}"
+      )
+    end
+  end
+
+  defp pqc_groups(configured) do
+    groups =
+      case System.get_env("EVISION_PQC_GROUPS", "") do
+        "" -> configured
+        groups -> for group <- String.split(groups, ","), do: String.to_atom(String.trim(group))
+      end
+
+    if is_list(groups) and groups != [] and Enum.all?(groups, &(&1 in @pqc_groups)) do
+      groups
+    else
+      Mix.raise(
+        "Expected :groups in config :evision, :pqc or EVISION_PQC_GROUPS to be " <>
+          "a non-empty list of #{Enum.map_join(@pqc_groups, ", ", &inspect/1)}, " <>
+          "got: #{inspect(groups)}"
+      )
+    end
+  end
+
+  defp ssl_capabilities do
+    %{
+      available: :ssl.groups(),
+      default: :ssl.groups(:default),
+      tls13: :"tlsv1.3" in :ssl.versions()[:supported]
+    }
+  end
+
+  @doc false
+  def pqc_ssl_options(:off, _groups, _capabilities), do: []
+
+  def pqc_ssl_options(:prefer, groups, %{available: available, default: default, tls13: true}) do
+    case Enum.filter(groups, &(&1 in available)) do
+      [] -> []
+      supported -> [supported_groups: supported ++ (default -- supported)]
+    end
+  end
+
+  # ssl rejects supported_groups when TLS 1.3 is disabled
+  def pqc_ssl_options(:prefer, _groups, %{tls13: false}), do: []
+
+  def pqc_ssl_options(:only, groups, %{available: available}) do
+    case Enum.filter(groups, &(&1 in available)) do
+      [] ->
+        [{_name, _version, crypto_library} | _] = :crypto.info_lib()
+
+        Mix.raise(
+          "The post-quantum TLS mode is :only, but Erlang/OTP #{System.otp_release()} with " <>
+            "#{crypto_library} supports none of #{inspect(groups)} " <>
+            "(Erlang/OTP 28.3+ with OpenSSL 3.5+ is required)"
+        )
+
+      supported ->
+        [versions: [:"tlsv1.3"], supported_groups: supported]
+    end
+  end
+
+  # The default profile may reuse a keep-alive connection opened with other TLS options
+  defp httpc_profile(:only) do
+    case :inets.start(:httpc, profile: @pqc_only_profile) do
+      {:ok, _pid} -> @pqc_only_profile
+      {:error, {:already_started, _pid}} -> @pqc_only_profile
+    end
+  end
+
+  defp httpc_profile(_mode), do: :default
+
+  defp set_proxies(profile) do
     if proxy = System.get_env("HTTP_PROXY") || System.get_env("http_proxy") do
       Mix.shell().info("Using HTTP_PROXY: #{proxy}")
       %{host: host, port: port} = URI.parse(proxy)
 
-      :httpc.set_options([{:proxy, {{String.to_charlist(host), port}, []}}])
+      :httpc.set_options([{:proxy, {{String.to_charlist(host), port}, []}}], profile)
     end
 
     if proxy = System.get_env("HTTPS_PROXY") || System.get_env("https_proxy") do
       Mix.shell().info("Using HTTPS_PROXY: #{proxy}")
       %{host: host, port: port} = URI.parse(proxy)
-      :httpc.set_options([{:https_proxy, {{String.to_charlist(host), port}, []}}])
+      :httpc.set_options([{:https_proxy, {{String.to_charlist(host), port}, []}}], profile)
+    end
+  end
+
+  # httpc's autoredirect follows redirects to plain http
+  defp fetch(url, :only, ssl_options, profile) do
+    fetch_https_only(url, ssl_options, profile, @max_redirects)
+  end
+
+  defp fetch(url, _mode, ssl_options, profile) do
+    url
+    |> request([ssl: ssl_options], profile)
+    |> handle_response(url)
+  end
+
+  defp fetch_https_only(url, ssl_options, profile, redirects_left) do
+    if URI.parse(url).scheme != "https" do
+      raise "Cannot download file from #{url}: the post-quantum TLS mode is :only, " <>
+              "so only https URLs are allowed."
     end
 
-    Mix.shell().info("Downloading precompiled tarball from: #{url}")
+    case request(url, [ssl: ssl_options, autoredirect: false], profile) do
+      {:ok, {{_, status, _}, headers, _body}} = response
+      when status in @redirect_statuses and redirects_left > 0 ->
+        case List.keyfind(headers, ~c"location", 0) do
+          {_, location} ->
+            url
+            |> URI.merge(List.to_string(location))
+            |> URI.to_string()
+            |> fetch_https_only(ssl_options, profile, redirects_left - 1)
 
-    case :httpc.request(:get, arg, http_options, opts) do
-      {:ok, {{_, 200, _}, _, body}} ->
-        {:ok, body}
-
-      {:ok, {{_, status_code, _}, _, _body}} ->
-        raise RuntimeError, "Cannot download file from #{url}: #{status_code}."
+          nil ->
+            handle_response(response, url)
+        end
 
       {:error, reason} ->
-        raise RuntimeError, "Cannot download file from #{url}: #{inspect(reason)}."
+        raise "Cannot download file from #{url}: #{inspect(reason)}. The post-quantum TLS " <>
+                "mode is :only, so the server must support one of " <>
+                "#{inspect(ssl_options[:supported_groups])}."
+
+      response ->
+        handle_response(response, url)
     end
+  end
+
+  defp request(url, http_options, profile) do
+    options = [body_format: :binary, max_header_size: 65_536]
+    :httpc.request(:get, {String.to_charlist(url), []}, http_options, options, profile)
+  end
+
+  defp handle_response({:ok, {{_, 200, _}, _headers, body}}, _url), do: {:ok, body}
+
+  defp handle_response({:ok, {{_, status, _}, _headers, _body}}, url) do
+    raise "Cannot download file from #{url}: #{status}."
+  end
+
+  defp handle_response({:error, reason}, url) do
+    raise "Cannot download file from #{url}: #{inspect(reason)}."
   end
 
   def filename(
