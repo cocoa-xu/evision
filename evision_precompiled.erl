@@ -298,39 +298,6 @@ certificate_store() ->
             nil
     end.
 
-preferred_ciphers() ->
-    PreferredCiphers = [
-      %% Cipher suites (TLS 1.3): TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256
-      #{cipher => aes_128_gcm, key_exchange => any, mac => aead, prf => sha256},
-      #{cipher => aes_256_gcm, key_exchange => any, mac => aead, prf => sha384},
-      #{cipher => chacha20_poly1305, key_exchange => any, mac => aead, prf => sha256},
-      %% Cipher suites (TLS 1.2): ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:
-      %% ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:
-      %% ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384
-      #{cipher => aes_128_gcm, key_exchange => ecdhe_ecdsa, mac => aead, prf => sha256},
-      #{cipher => aes_128_gcm, key_exchange => ecdhe_rsa, mac => aead, prf => sha256},
-      #{cipher => aes_256_gcm, key_exchange => ecdh_ecdsa, mac => aead, prf => sha384},
-      #{cipher => aes_256_gcm, key_exchange => ecdh_rsa, mac => aead, prf => sha384},
-      #{cipher => chacha20_poly1305, key_exchange => ecdhe_ecdsa, mac => aead, prf => sha256},
-      #{cipher => chacha20_poly1305, key_exchange => ecdhe_rsa, mac => aead, prf => sha256},
-      #{cipher => aes_128_gcm, key_exchange => dhe_rsa, mac => aead, prf => sha256},
-      #{cipher => aes_256_gcm, key_exchange => dhe_rsa, mac => aead, prf => sha384}
-    ],
-    ssl:filter_cipher_suites(PreferredCiphers, []).
-
-protocol_versions() ->
-    case list_to_integer(erlang:system_info(otp_release)) of
-        Version when Version < 25 ->
-            ['tlsv1.2'];
-        _ ->
-            ['tlsv1.2', 'tlsv1.3']
-    end.
-
-preferred_eccs() ->
-    %% TLS curves: X25519, prime256v1, secp384r1
-    PreferredECCS = [secp256r1, secp384r1],
-    ssl:eccs() -- ssl:eccs() -- PreferredECCS.
-
 secure_ssl() ->
     case os:getenv("ELIXIR_MAKE_UNSAFE_HTTPS") of
         nil -> true;
@@ -341,49 +308,26 @@ secure_ssl() ->
         _ -> true
     end.
 
-https_opts(Hostname) ->
-    CertFile = certificate_store(),
-    case {secure_ssl(), is_list(CertFile)} of
-        {true, true} ->
+%% https://erlef.github.io/security-wg/secure_coding_and_deployment_hardening/inets
+ssl_options() ->
+    case {secure_ssl(), certificate_store()} of
+        {true, CACertFile} when is_list(CACertFile) ->
             [
-                {
-                    ssl, [
-                        {verify, verify_peer},
-                        {cacertfile, CertFile},
-                        {depth, 4},
-                        {ciphers, preferred_ciphers()},
-                        {versions, protocol_versions()},
-                        {eccs, preferred_eccs()},
-                        {reuse_sessions, true},
-                        {server_name_indication, Hostname},
-                        {secure_renegotiate, true},
-                        {customize_hostname_check, [
-                            {match_fun, public_key:pkix_verify_hostname_match_fun(https)}
-                        ]}
-                    ]
-                }
+                {verify, verify_peer},
+                {cacertfile, CACertFile},
+                {customize_hostname_check, [
+                    {match_fun, public_key:pkix_verify_hostname_match_fun(https)}
+                ]}
             ];
         _ ->
-            [
-                {
-                    ssl, [
-                        {verify, verify_none},
-                        {ciphers, preferred_ciphers()},
-                        {versions, protocol_versions()},
-                        {reuse_sessions, true},
-                        {server_name_indication, Hostname},
-                        {secure_renegotiate, true}
-                    ]
-                }
-            ]
+            [{verify, verify_none}]
     end.
 
 do_download(URL) ->
     application:ensure_started(inets),
     ssl:start(),
-    HttpOtps = https_opts("github.com"),
     Request = {URL, []},
-    case httpc:request(get, Request, HttpOtps, [{body_format, binary}, {max_header_size, 65536}]) of
+    case httpc:request(get, Request, [{ssl, ssl_options()}], [{body_format, binary}, {max_header_size, 65536}]) of
         {ok, {{_, 200, _}, _, Body}} ->
           {ok, Body};
         {error, Reason} ->
