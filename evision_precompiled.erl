@@ -2,7 +2,7 @@
 -export([is_precompiled_binary_available/0, install_precompiled_binary_if_available/0]).
 -import(checksum, [checksum/0]).
 
--define(PRECOMPILED_TARBALL_NAME, "evision-nif_~s-~s-~s").
+-define(PRECOMPILED_TARBALL_NAME, "evision-nif_~s-~s~s-~s").
 -define(PRECOMPILED_DOWNLOAD_URL, "https://github.com/cocoa-xu/evision/releases/download/v~s/~s").
 -define(EVISION_SO_FILE, "priv/evision.so").
 -define(EVISION_DLL_FILE, "priv/evision.dll").
@@ -100,6 +100,12 @@ get_target() ->
 get_nif_version() ->
     "2.16".
 
+contrib_suffix() ->
+    case os:getenv("EVISION_ENABLE_CONTRIB", "true") of
+        "true" -> "-contrib";
+        _ -> ""
+    end.
+
 get_expected_checksum(TarballFilename) ->
     Map = checksum:checksum(),
     case maps:is_key(TarballFilename, Map) of
@@ -122,7 +128,7 @@ is_precompiled_binary_available() ->
         {false, AppVersion} ->
             Target = get_target(),
             NifVersion = get_nif_version(),
-            Name = lists:flatten(io_lib:fwrite(?PRECOMPILED_TARBALL_NAME, [NifVersion, Target, AppVersion])),
+            Name = lists:flatten(io_lib:fwrite(?PRECOMPILED_TARBALL_NAME, [NifVersion, Target, contrib_suffix(), AppVersion])),
             TarballFilename = lists:flatten(io_lib:fwrite("~s.tar.gz", [Name])),
             case get_expected_checksum(TarballFilename) of
                 false ->
