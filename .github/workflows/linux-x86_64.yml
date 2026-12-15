@@ -182,6 +182,7 @@ jobs:
           rm -f _build/${{ env.MIX_ENV }}/lib/evision/priv/evision.so
           ls -la ./c_src
           mix compile
+          python3 .github/scripts/check-elf-alignment.py "_build/${{ env.MIX_ENV }}/lib/evision/priv"
           ls -la ./lib/generated
           ccache -s
 
@@ -320,6 +321,7 @@ jobs:
           mkdir -p lib/generated && mkdir -p src/generated
 
           mix compile
+          python3 .github/scripts/check-elf-alignment.py "_build/${{ env.MIX_ENV }}/lib/evision/priv"
           ccache -s
 
       - name: Save ccache

@@ -110,6 +110,7 @@ export PKG_NAME="evision-nif_${NIF_VERSION}-${TRIPLET}-contrib-cuda${CUDA_ID}-cu
 mkdir -p "${PKG_NAME}"
 
 export PRIV_DIR="$(pwd)/_build/${MIX_ENV}/lib/evision/priv"
+[ ! -f .github/scripts/check-elf-alignment.py ] || python3 .github/scripts/check-elf-alignment.py "${PRIV_DIR}"
 mv "${PRIV_DIR}/include" /tmp/include
 cp -a "${PRIV_DIR}" "${PKG_NAME}"
 cp -a lib/generated "${PKG_NAME}/elixir_generated"

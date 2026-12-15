@@ -25,6 +25,8 @@ cmake_args=(
   -D OPENCV_PLUGIN_DESTINATION="${priv}/lib"
   -D CMAKE_BUILD_WITH_INSTALL_RPATH=ON
   -D CMAKE_INSTALL_RPATH='$ORIGIN'
+  -D CMAKE_MODULE_LINKER_FLAGS=-Wl,-z,max-page-size=65536
+  -D CMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=65536
 )
 if [ -n "${toolchain}" ]; then
   # Cross toolchains search only their sysroot, which has neither the skeleton nor OpenCV.
@@ -52,3 +54,4 @@ for version in ${versions}; do
 done
 
 ls -l "${priv}"/lib/libopencv_videoio_ffmpeg_avcodec*.so
+python3 "$(dirname "$0")/check-elf-alignment.py" "${priv}"/lib/libopencv_videoio_ffmpeg_avcodec*.so

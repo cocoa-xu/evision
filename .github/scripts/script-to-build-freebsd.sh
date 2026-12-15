@@ -8,6 +8,7 @@ mkdir -p ${PKG_NAME}
 export PRIV_DIR="${ROOT_DIR}/_build/prod/lib/evision/priv"
 
 mix compile
+python3 "${ROOT_DIR}/.github/scripts/check-elf-alignment.py" "${PRIV_DIR}"
 
 mv "${PRIV_DIR}/include" /tmp/include
 cp -a "${PRIV_DIR}" "${PKG_NAME}"

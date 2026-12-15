@@ -164,6 +164,7 @@ jobs:
           mkdir -p "${PKG_NAME}"
 
           export PRIV_DIR="$(pwd)/_build/${MIX_ENV}/lib/evision/priv"
+          python3 .github/scripts/check-elf-alignment.py "${PRIV_DIR}"
           mv "${PRIV_DIR}/include" /tmp/include
           cp -a "${PRIV_DIR}" "${PKG_NAME}"
           cp -a lib/generated "${PKG_NAME}/elixir_generated"
