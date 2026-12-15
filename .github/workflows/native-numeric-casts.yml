@@ -36,8 +36,6 @@ jobs:
             cpu: neon
           - os: macos-15
             cpu: neon
-          - os: macos-15-intel
-            cpu: avx2
           - os: windows-2025
             cpu: avx2
     runs-on: ${{ matrix.os }}

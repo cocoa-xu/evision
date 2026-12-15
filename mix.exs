@@ -28,7 +28,6 @@ defmodule Mix.Tasks.Compile.EvisionPrecompiled do
 
   @available_targets [
     "aarch64-apple-darwin",
-    "x86_64-apple-darwin",
     "aarch64-linux-gnu",
     "aarch64-linux-musl",
     "x86_64-linux-gnu",
