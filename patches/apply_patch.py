@@ -527,6 +527,30 @@ def patch_cmake_minimum_version(opencv_version: str, opencv_src_root: str):
             dst.write(fixed.getvalue())
 
 
+def patch_elf_page_alignment(opencv_version: str, opencv_src_root: str):
+    # Align ELF PT_LOAD segments to 64 KB so shared libraries load on 4 KB, 16 KB, and 64 KB page kernels.
+    compiler_options = Path(opencv_src_root) / 'cmake' / 'OpenCVCompilerOptions.cmake'
+    with open(compiler_options, 'r', encoding='utf-8') as source:
+        original = source.read()
+
+    if 'max-page-size=65536' in original:
+        return
+
+    anchor = '# combine all "extra" options\n'
+    insertion = (
+        '# Align ELF PT_LOAD segments to 64 KB so shared libraries load on 4 KB, 16 KB, and 64 KB page kernels.\n'
+        'if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)\n'
+        '  set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=65536")\n'
+        '  set(CMAKE_MODULE_LINKER_FLAGS "${CMAKE_MODULE_LINKER_FLAGS} -Wl,-z,max-page-size=65536")\n'
+        'endif()\n\n'
+    )
+    if anchor in original:
+        with open(compiler_options, 'w', encoding='utf-8') as dst:
+            dst.write(original.replace(anchor, insertion + anchor, 1))
+    else:
+        print(f"warning: anchor not found in {compiler_options}, skipping patch_elf_page_alignment")
+
+
 patches = [
     patch_fix_getLayerShapes,
     patch_rpath_linux,
@@ -536,6 +560,7 @@ patches = [
     patch_cudev_ulong_msvc,
     patch_cudev_vec_traits_int64_msvc,
     patch_cmake_minimum_version,
+    patch_elf_page_alignment,
     patch_mlas_skip_msvc,
     patch_mlas_skip_crosscompile,
     patch_ocr_tesseract_run_with_components

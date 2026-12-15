@@ -129,6 +129,8 @@ set_target_properties(evision PROPERTIES
 
 if(UNIX AND NOT APPLE)
     set_target_properties(evision PROPERTIES INSTALL_RPATH "\$ORIGIN/lib:\$ORIGIN/lib64")
+    # Align ELF PT_LOAD segments to 64 KB so binaries load on 4 KB, 16 KB, and 64 KB page kernels.
+    target_link_options(evision PRIVATE -Wl,-z,max-page-size=65536)
 elseif(UNIX AND APPLE)
     # Although the compiler complains about not using these,
     # things only work with them set
