@@ -107,17 +107,15 @@ Helper.download!(
 ## Stitching
 
 ```elixir
-alias Evision, as: Cv
-
-a1 = Cv.imread("./a1.png")
-a2 = Cv.imread("./a2.png")
-a3 = Cv.imread("./a3.png")
-sticher = Cv.Stitcher.create()
-{status_code, result} = Cv.Stitcher.stitch(sticher, [a1, a2, a3])
+a1 = Evision.imread("./a1.png")
+a2 = Evision.imread("./a2.png")
+a3 = Evision.imread("./a3.png")
+sticher = Evision.Stitcher.create()
+{status_code, result} = Evision.Stitcher.stitch(sticher, [a1, a2, a3])
 0 = status_code
 # status_code should be 0 (OK),
 # for other status_code, please refer to https://github.com/opencv/opencv/blob/4.5.4/modules/stitching/include/opencv2/stitching.hpp#L152
 
-Cv.imencode(".png", result)
+Evision.imencode(".png", result)
 |> Kino.Image.new(:png)
 ```

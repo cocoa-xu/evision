@@ -77,8 +77,6 @@ end
 ## Read an Image From File
 
 ```elixir
-alias Evision, as: Cv
-
 # Download the test image
 lenna_test_image_path = Path.join(__DIR__, "lenna_test_image.png")
 Helper.download!(
@@ -87,7 +85,7 @@ Helper.download!(
 )
 
 # Read the test image
-mat = Cv.imread(lenna_test_image_path)
+mat = Evision.imread(lenna_test_image_path)
 ```
 
 <!-- livebook:{"output":true} -->
@@ -105,14 +103,14 @@ mat = Cv.imread(lenna_test_image_path)
 
 ## Encode an Image
 ```elixir
-encoded = Cv.imencode(".png", mat)
+encoded = Evision.imencode(".png", mat)
 Kino.Image.new(encoded, :png)
 ```
 
 ## Resize an Image
 
 ```elixir
-resized_mat = Cv.resize(mat, {_width = 256, _height = 128})
+resized_mat = Evision.resize(mat, {_width = 256, _height = 128})
 ```
 
 <!-- livebook:{"output":true} -->
@@ -129,7 +127,7 @@ resized_mat = Cv.resize(mat, {_width = 256, _height = 128})
 ```
 
 ```elixir
-encoded = Cv.imencode(".png", resized_mat)
+encoded = Evision.imencode(".png", resized_mat)
 Kino.Image.new(encoded, :png)
 ```
 
@@ -138,7 +136,7 @@ Kino.Image.new(encoded, :png)
 `Evision.Mat.roi`
 
 ```elixir
-Cv.imencode(".png", Cv.Mat.roi(mat, {10, 10, 130, 200}))
+Evision.imencode(".png", Evision.Mat.roi(mat, {10, 10, 130, 200}))
 |> Kino.Image.new(:png)
 ```
 
@@ -146,7 +144,7 @@ Cv.imencode(".png", Cv.Mat.roi(mat, {10, 10, 130, 200}))
 
 ```elixir
 # encode in memory
-encoded_in_memory = Cv.imencode(".png", resized_mat)
+encoded_in_memory = Evision.imencode(".png", resized_mat)
 ```
 
 <!-- livebook:{"output":true} -->
@@ -159,7 +157,7 @@ encoded_in_memory = Cv.imencode(".png", resized_mat)
 
 ```elixir
 # decode in memory
-decoded_mat = Cv.imdecode(encoded_in_memory, Cv.Constant.cv_IMREAD_ANYCOLOR())
+decoded_mat = Evision.imdecode(encoded_in_memory, Evision.Constant.cv_IMREAD_ANYCOLOR())
 ```
 
 <!-- livebook:{"output":true} -->
@@ -190,7 +188,7 @@ Helper.download!("https://github.com/cocoa-xu/evision/raw/main/test/testdata/tes
 ```
 
 ```elixir
-without_alpha = Cv.imread(download_path)
+without_alpha = Evision.imread(download_path)
 ```
 
 <!-- livebook:{"output":true} -->
@@ -207,7 +205,7 @@ without_alpha = Cv.imread(download_path)
 ```
 
 ```elixir
-Cv.imread(download_path, flags: Cv.Constant.cv_IMREAD_UNCHANGED())
+Evision.imread(download_path, flags: Evision.Constant.cv_IMREAD_UNCHANGED())
 ```
 
 <!-- livebook:{"output":true} -->
@@ -226,7 +224,7 @@ Cv.imread(download_path, flags: Cv.Constant.cv_IMREAD_UNCHANGED())
 ## Read an Image and Convert It to Grayscale in a Single Call
 
 ```elixir
-gray_scale_mat = Cv.imread(lenna_test_image_path, flags: Cv.Constant.cv_IMREAD_GRAYSCALE())
+gray_scale_mat = Evision.imread(lenna_test_image_path, flags: Evision.Constant.cv_IMREAD_GRAYSCALE())
 ```
 
 <!-- livebook:{"output":true} -->
@@ -243,6 +241,6 @@ gray_scale_mat = Cv.imread(lenna_test_image_path, flags: Cv.Constant.cv_IMREAD_G
 ```
 
 ```elixir
-gray_scale = Cv.imencode(".png", gray_scale_mat)
+gray_scale = Evision.imencode(".png", gray_scale_mat)
 Kino.Image.new(gray_scale, :png)
 ```

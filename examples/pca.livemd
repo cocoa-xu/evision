@@ -74,18 +74,6 @@ end
 {:module, Helper, <<70, 79, 82, 49, 0, 0, 10, ...>>, {:download!, 3}}
 ```
 
-## alias
-
-```elixir
-alias Evision, as: Cv
-```
-
-<!-- livebook:{"output":true} -->
-
-```
-Evision
-```
-
 ### Download the test image
 
 ```elixir
@@ -102,18 +90,18 @@ Helper.download!("https://raw.githubusercontent.com/opencv/opencv/5.1.0/samples/
 import Bitwise
 
 # Load image in grayscale
-gray = Cv.imread("pca_test.jpg", flags: Cv.Constant.cv_IMREAD_GRAYSCALE())
+gray = Evision.imread("pca_test.jpg", flags: Evision.Constant.cv_IMREAD_GRAYSCALE())
 
 # Convert image to binary
-{_, bw} = Cv.threshold(gray, 50, 255, Cv.Constant.cv_THRESH_BINARY() ||| Cv.Constant.cv_THRESH_OTSU())
+{_, bw} = Evision.threshold(gray, 50, 255, Evision.Constant.cv_THRESH_BINARY() ||| Evision.Constant.cv_THRESH_OTSU())
 
 # Find all the contours in the thresholded image
-{contours, _} = Cv.findContours(bw, Cv.Constant.cv_RETR_LIST(), Cv.Constant.cv_CHAIN_APPROX_NONE())
+{contours, _} = Evision.findContours(bw, Evision.Constant.cv_RETR_LIST(), Evision.Constant.cv_CHAIN_APPROX_NONE())
 
 contours =
   contours
   # Calculate the area of each contour
-  |> Enum.map(&{Cv.contourArea(&1), &1})
+  |> Enum.map(&{Evision.contourArea(&1), &1})
   # Ignore contours that are too small or too large
   |> Enum.reject(fn {area, _c} -> area < 100 or area > 100_000 end)
 
@@ -138,18 +126,18 @@ pca_analysis =
       # Construct a buffer used by the pca analysis
       %Evision.Mat{shape: shape, type: type} = c
       sz = elem(shape, 0)
-      pts_binary = Cv.Mat.to_binary(c)
-      data_pts = Cv.Mat.from_binary(pts_binary, type, sz, 2, 1)
-      data_pts = Cv.Mat.as_type(data_pts, {:f, 64})
+      pts_binary = Evision.Mat.to_binary(c)
+      data_pts = Evision.Mat.from_binary(pts_binary, type, sz, 2, 1)
+      data_pts = Evision.Mat.as_type(data_pts, {:f, 64})
 
       # Perform PCA analysis
-      {mean, eigenvectors, eigenvalues} = Cv.pcaCompute2(data_pts, Cv.Mat.empty())
-      eigenvectors = Cv.Mat.to_nx(eigenvectors, Nx.BinaryBackend)
-      eigenvalues = Cv.Mat.to_nx(eigenvalues, Nx.BinaryBackend)
+      {mean, eigenvectors, eigenvalues} = Evision.pcaCompute2(data_pts, Evision.Mat.empty())
+      eigenvectors = Evision.Mat.to_nx(eigenvectors, Nx.BinaryBackend)
+      eigenvalues = Evision.Mat.to_nx(eigenvalues, Nx.BinaryBackend)
 
       # Store the center of the object
       <<centre_x::float-size(64)-little, centre_y::float-size(64)-little, _::binary>> =
-        Cv.Mat.to_binary(mean)
+        Evision.Mat.to_binary(mean)
 
       centre_x = trunc(centre_x)
       centre_y = trunc(centre_y)
@@ -195,13 +183,13 @@ pca_analysis = Enum.reverse(pca_analysis)
 ### visualisation
 
 ```elixir
-src = Cv.imread("pca_test.jpg")
+src = Evision.imread("pca_test.jpg")
 
 # Draw each contour
 src =
   for index <- 0..(Enum.count(contours) - 1), reduce: src do
     src ->
-      Cv.drawContours(src, contours, index, {0, 0, 255}, thickness: 2)
+      Evision.drawContours(src, contours, index, {0, 0, 255}, thickness: 2)
   end
 ```
 
@@ -227,15 +215,15 @@ defmodule PACHelper do
     hypotenuse = :math.sqrt((py - qy) * (py - qy) + (px - qx) * (px - qx))
     qx = trunc(px - scale * hypotenuse * :math.cos(angle))
     qy = trunc(py - scale * hypotenuse * :math.sin(angle))
-    src = Cv.line(src, {px, py}, {qx, qy}, colour, thickness: 1, lineType: Cv.Constant.cv_LINE_AA())
+    src = Evision.line(src, {px, py}, {qx, qy}, colour, thickness: 1, lineType: Evision.Constant.cv_LINE_AA())
 
     px = trunc(qx + 9 * :math.cos(angle + :math.pi() / 4))
     py = trunc(qy + 9 * :math.sin(angle + :math.pi() / 4))
-    src = Cv.line(src, {px, py}, {qx, qy}, colour, thickness: 1, lineType: Cv.Constant.cv_LINE_AA())
+    src = Evision.line(src, {px, py}, {qx, qy}, colour, thickness: 1, lineType: Evision.Constant.cv_LINE_AA())
 
     px = trunc(qx + 9 * :math.cos(angle - :math.pi() / 4))
     py = trunc(qy + 9 * :math.sin(angle - :math.pi() / 4))
-    Cv.line(src, {px, py}, {qx, qy}, colour, thickness: 1, lineType: Cv.Constant.cv_LINE_AA())
+    Evision.line(src, {px, py}, {qx, qy}, colour, thickness: 1, lineType: Evision.Constant.cv_LINE_AA())
   end
 end
 ```
@@ -252,12 +240,12 @@ end
 src =
   for {cntr, p1, p2} <- pca_analysis, reduce: src do
     src ->
-      src = Cv.circle(src, cntr, 3, {255, 0, 255}, thickness: 2)
+      src = Evision.circle(src, cntr, 3, {255, 0, 255}, thickness: 2)
       src = PACHelper.drawAxis(src, cntr, p1, {0, 255, 0}, 1)
       PACHelper.drawAxis(src, cntr, p2, {255, 255, 0}, 5)
   end
 
-result = Cv.imencode(".png", src)
+result = Evision.imencode(".png", src)
 
 Kino.Image.new(result, :png)
 ```
