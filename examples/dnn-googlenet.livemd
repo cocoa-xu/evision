@@ -151,9 +151,7 @@ classes =
 ## Load the GoogLeNet Model
 
 ```elixir
-alias Evision, as: Cv
-
-model = Cv.DNN.readNet("googlenet-8.onnx")
+model = Evision.DNN.readNet("googlenet-8.onnx")
 ```
 
 <!-- livebook:{"output":true} -->
@@ -167,8 +165,8 @@ model = Cv.DNN.readNet("googlenet-8.onnx")
 ```elixir
 model =
   model
-  |> Cv.DNN.Net.setPreferableBackend(Cv.Constant.cv_DNN_BACKEND_DEFAULT())
-  |> Cv.DNN.Net.setPreferableTarget(Cv.Constant.cv_DNN_TARGET_CPU())
+  |> Evision.DNN.Net.setPreferableBackend(Evision.Constant.cv_DNN_BACKEND_DEFAULT())
+  |> Evision.DNN.Net.setPreferableTarget(Evision.Constant.cv_DNN_TARGET_CPU())
 ```
 
 <!-- livebook:{"output":true} -->
@@ -180,12 +178,12 @@ model =
 ## Read the Test Image and Set It as the Input
 
 ```elixir
-mat = Cv.imread("space_shuttle.jpg")
+mat = Evision.imread("space_shuttle.jpg")
 
 # GoogLeNet was trained in Caffe on BGR images with the per-channel mean subtracted
-blob = Cv.DNN.blobFromImage(mat, mean: {104, 117, 123}, size: {224, 224})
+blob = Evision.DNN.blobFromImage(mat, mean: {104, 117, 123}, size: {224, 224})
 
-model = Cv.DNN.Net.setInput(model, blob)
+model = Evision.DNN.Net.setInput(model, blob)
 ```
 
 <!-- livebook:{"output":true} -->
@@ -198,7 +196,7 @@ model = Cv.DNN.Net.setInput(model, blob)
 
 ```elixir
 start_time = :os.system_time(:millisecond)
-[pred] = Cv.DNN.Net.forward(model)
+[pred] = Evision.DNN.Net.forward(model)
 end_time = :os.system_time(:millisecond)
 "Inference time=>#{end_time - start_time} ms"
 ```
@@ -211,7 +209,7 @@ end_time = :os.system_time(:millisecond)
 
 ## Get the Classification Result
 ```elixir
-pred = Cv.Mat.to_nx(pred, Nx.BinaryBackend)
+pred = Evision.Mat.to_nx(pred, Nx.BinaryBackend)
 pred_class_id = pred |> Nx.argmax() |> Nx.to_number()
 confidence = Nx.to_number(pred[[0, pred_class_id]])
 class_label = Enum.at(classes, pred_class_id)

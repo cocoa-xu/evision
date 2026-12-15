@@ -52,12 +52,6 @@ Mix.install(
 
 This notebook will demonstrate how to perform [perspective transformation](https://en.wikipedia.org/wiki/3D_projection#Perspective_projection).
 
-It's useful to alias the module as something shorter when we make extensive use of the functions from certain modules.
-
-```elixir
-alias Evision, as: Cv
-```
-
 ## Define Some Helper Functions
 
 Let's prepare helper functions for preparing resources.
@@ -82,7 +76,7 @@ test_image_source =
 test_image_path = Path.join(__DIR__, Path.basename(test_image_source))
 Helper.download!(test_image_source, test_image_path)
 
-test_img_mat = Cv.imread(test_image_path)
+test_img_mat = Evision.imread(test_image_path)
 ```
 
 ## Function hypot: returns the Euclidean norm
@@ -140,24 +134,24 @@ output_points = Nx.tensor([top_left, top_right, bottom_right, bottom_left], type
 ## Compute Perspective Matrix
 
 ```elixir
-perspective_matrix = Cv.getPerspectiveTransform(input_points, output_points)
+perspective_matrix = Evision.getPerspectiveTransform(input_points, output_points)
 Kino.Tree.new(perspective_matrix)
 ```
 
 ## Perspective Transformation
 
 ```elixir
-{img_height, img_width, _} = Cv.Mat.shape(test_img_mat)
+{img_height, img_width, _} = Evision.Mat.shape(test_img_mat)
 
 # do perspective transformation setting area outside input to black
 # Note that output size is the same as the input image size
 output_img_mat =
-  Cv.warpPerspective(
+  Evision.warpPerspective(
     test_img_mat,
     perspective_matrix,
     {img_width, img_height},
-    flags: Cv.Constant.cv_INTER_LINEAR(),
-    borderMode: Cv.Constant.cv_BORDER_CONSTANT(),
+    flags: Evision.Constant.cv_INTER_LINEAR(),
+    borderMode: Evision.Constant.cv_BORDER_CONSTANT(),
     borderValue: {0, 0, 0}
   )
 
