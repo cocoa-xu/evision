@@ -607,41 +607,45 @@ class Pipeline(object):
 
     def gen_enabled_modules(self):
         all_modules = {
-            # opencv/opencv_contrib
+            # opencv/opencv_contrib (OpenCV 5.1.0)
             'opencv': [
-                'calib3d',
+                'calib',
                 'core',
                 'dnn',
-                'features2d',
+                'features',
                 'flann',
+                'geometry',
                 'highgui',
                 'imgcodecs',
                 'imgproc',
-                'ml',
+                'objdetect',
                 'photo',
+                'ptcloud',
+                'stereo',
                 'stitching',
                 'ts',
                 'video',
                 'videoio',
 
-                'gapi',
                 'world',
-                'python2',
                 'python3',
                 'java',
             ],
 
             'opencv_contrib': [
-                'aruco',
-                'barcode',
+                'alphamat',
                 'bgsegm',
                 'bioinspired',
+                'ccalib',
                 'dnn_superres',
                 'face',
+                'fuzzy',
                 'hfs',
                 'img_hash',
+                'intensity_transform',
                 'line_descriptor',
-                'mcc',
+                'ml',
+                'phase_unwrapping',
                 'plot',
                 'quality',
                 'rapid',
@@ -649,7 +653,7 @@ class Pipeline(object):
                 'rgbd',
                 'saliency',
                 'shape',
-                'stereo',
+                'signal',
                 'structured_light',
                 'surface_matching',
                 'text',
@@ -657,16 +661,23 @@ class Pipeline(object):
                 'wechat_qrcode',
                 'xfeatures2d',
                 'ximgproc',
+                'xobjdetect',
                 'xphoto',
+                'xstereo',
+
+                # disabled: requires external system libraries
+                'freetype',
+                'hdf',
 
                 # no bindings yet
                 'datasets',
                 'dnn_objdetect',
                 'dpm',
+                'gapi',
                 'optflow',
                 'sfm',
+                'superres',
                 'videostab',
-                'xobjdetect',
             ],
 
             'cuda': [
