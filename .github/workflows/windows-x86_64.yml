@@ -83,7 +83,7 @@ jobs:
         run: |
           curl -fsSL -o ccache.zip "https://github.com/ccache/ccache/releases/download/v${CCACHE_VER}/ccache-${CCACHE_VER}-windows-x86_64.zip"
           echo "${CCACHE_SHA256}  ccache.zip" | sha256sum -c -
-          unzip -q ccache.zip -d "${RUNNER_TEMP}"
+          python3 -m zipfile -e ccache.zip "${RUNNER_TEMP}"
           rm ccache.zip
           echo "${RUNNER_TEMP}/ccache-${CCACHE_VER}-windows-x86_64" >> "${GITHUB_PATH}"
 
