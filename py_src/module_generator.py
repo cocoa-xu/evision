@@ -152,6 +152,16 @@ class ModuleGenerator(object):
         }
         self._current_js_entry = None
 
+        # Constructor names from before the case-insensitive namespace prefix
+        # strip, kept as deprecated aliases of the shorter names.
+        # key: kind ('elixir' | 'erlang')
+        # value: dict mapping (legacy_name, arity) to the new function name
+        self.legacy_names = {
+            "elixir": {},
+            "erlang": {},
+        }
+        self._current_legacy_name = None
+
     def set_doc_groups(self, func_to_group, group_titles):
         self.doc_func_groups = func_to_group or {}
         self.doc_group_titles = group_titles or {}
@@ -165,7 +175,25 @@ class ModuleGenerator(object):
         return self.nif_declaration[kind].getvalue()
 
     def get_erlang_attributes(self):
-        return evision_js_attr.erlang_attribute_block(self.js_attrs.get('erlang', {}))
+        return evision_js_attr.erlang_attribute_block(self.js_attrs.get('erlang', {})) + self._erlang_deprecated_block()
+
+    def _legacy_aliases(self, kind: str):
+        functions = self.function.get(kind, {})
+        return sorted(
+            (key, function_name)
+            for key, function_name in self.legacy_names.get(kind, {}).items()
+            if key[1] not in functions.get(key[0], {})
+        )
+
+    def _erlang_deprecated_block(self):
+        aliases = self._legacy_aliases('erlang')
+        if not aliases:
+            return ''
+        entries = ', '.join(
+            f'{{{legacy_name}, {arity}, "use {function_name}/{arity} instead"}}'
+            for (legacy_name, arity), function_name in aliases
+        )
+        return f'-deprecated([{entries}]).\n\n'
 
     def get_generated_code(self, kind: str):
         if self.module.get(kind, None) is None:
@@ -224,6 +252,12 @@ class ModuleGenerator(object):
                 functions = sorted(functions, key=lambda x: -x[0])
                 for _, function_code in functions:
                     self.write_elixir(function_code)
+        for (legacy_name, arity), function_name in self._legacy_aliases('elixir'):
+            args = ', '.join(f'arg{i}' for i in range(1, arity + 1))
+            self.write_elixir(
+                f'\n  @doc false\n  @deprecated "Use {function_name}/{arity} instead"\n'
+                f'  def {legacy_name}({args}), do: {function_name}({args})\n'
+            )
         self.write_elixir("end\n")
 
     def end_erlang(self):
@@ -262,6 +296,9 @@ class ModuleGenerator(object):
                     for _, function_code in functions[:-1]:
                         self.write_erlang(function_code[:-3] + ';\n')
                     self.write_erlang(functions[-1][1])
+        for (legacy_name, arity), function_name in self._legacy_aliases('erlang'):
+            args = ', '.join(f'Arg{i}' for i in range(1, arity + 1))
+            self.write_erlang(f'{legacy_name}({args}) ->\n  {function_name}({args}).\n\n')
         self.erlang_ended = True
 
     def gen_constructor(self, full_qualified_name: str, constructor: str, func: FuncInfo, namespace_list: list):
@@ -340,10 +377,11 @@ class ModuleGenerator(object):
             self._gen_property_impl(class_name, property_name, func_arity, generating_type, property_templates)
 
     def _gen_property_impl(self, class_name: str, property_name: str, func_arity: int, generating_type: str, property_templates: dict):
-        # Properties are not part of opencv.js; clear any entry leaked in from
-        # an enclosing `_process_function` call so `add_function` does not
-        # mistakenly tag the getter/setter.
+        # Properties are not part of opencv.js and have no legacy names; clear
+        # any state leaked in from an enclosing `_process_function` call so
+        # `add_function` does not mistakenly tag the getter/setter.
         self._current_js_entry = None
+        self._current_legacy_name = None
 
         # function name in the `evision_{self.module_name}.ex` file
         func_name = f"{generating_type}_{property_name}"
@@ -478,6 +516,7 @@ class ModuleGenerator(object):
             for i in func_guards_len_desc:
                 # generated binding code will be written to this variable
                 function_code = StringIO()
+                self._current_legacy_name = None
 
                 # gather some basic information of current function variant
                 func_variant = active_variants[i]
@@ -525,12 +564,14 @@ class ModuleGenerator(object):
                 if rejected:
                     return
 
+                legacy_func_name = None
                 if '_' in module_func_name and namespace_list is not None and len(namespace_list) > 1:
                     prefix = '_'.join([map_argname('elixir', ns) for ns in namespace_list[:-1]])
                     prefix += '_'
                     if module_func_name.startswith(prefix):
                         module_func_name = module_func_name[len(prefix):]
                     elif is_constructor and module_func_name.lower().startswith(prefix.lower()):
+                        legacy_func_name = module_func_name
                         module_func_name = module_func_name[len(prefix):]
 
                 if len(module_func_name) > 0 and not ('a' <= module_func_name[0] <= 'z'):
@@ -539,6 +580,12 @@ class ModuleGenerator(object):
                         module_func_name = 'textDetectionModelDB'
                     elif module_func_name == 'textDetectionModel_EAST':
                         module_func_name = 'textDetectionModelEAST'
+
+                if legacy_func_name is not None:
+                    legacy_func_name = legacy_func_name[:1].lower() + legacy_func_name[1:]
+                    # QRCodeEncoder.Params already publishes its constructor as params/0.
+                    if legacy_func_name not in (module_func_name, 'qrcodeencoder_params'):
+                        self._current_legacy_name = legacy_func_name
 
                 if func_name.startswith(evision_nif_prefix() + "dnn") and module_func_name == "forward":
                     function_sign = evision_nif_prefix() + "dnn_forward"
@@ -933,6 +980,9 @@ class ModuleGenerator(object):
         if function_arity not in function_dict[function_name]:
             function_dict[function_name][function_arity] = []
         function_dict[function_name][function_arity].append((guards_count, generated_code))
+
+        if self._current_legacy_name is not None:
+            self.legacy_names.setdefault(kind, {})[(self._current_legacy_name, function_arity)] = function_name
 
         if self._current_js_entry is not None:
             kind_attrs = self.js_attrs.setdefault(kind, {})

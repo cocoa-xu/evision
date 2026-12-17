@@ -10,6 +10,7 @@ from config.struct_types import STRUCT_TYPES
 from helper import get_module_func_name, map_argtype_to_type
 from ir.classes import ClassInfo
 from ir.functions import FuncInfo
+from ir.props import ClassProp
 from ir.inheritance import flatten_methods
 from pipeline import Pipeline
 
@@ -226,6 +227,60 @@ class TestNestedConstructorNaming:
             gen.gen_constructor(cname, cls_id, func, ns_list)
             assert expected in gen.function["elixir"]
             assert expected in gen.function["erlang"]
+            assert gen.legacy_names == {"elixir": {}, "erlang": {}}
+
+    def test_renamed_constructors_keep_their_old_names_as_deprecated_aliases(self, monkeypatch):
+        monkeypatch.setattr(MG, "unique_signatures", {})
+        monkeypatch.setattr(MG, "nif_declared", {})
+
+        for cname, cls_id, mod_name, ns_list, legacy in (
+            ("cv::ALIKED::Params", "ALIKED_Params", "ALIKED.Params", ["ALIKED", "Params"], "aliked_params"),
+            ("cv::QRCodeDetectorAruco::Params", "QRCodeDetectorAruco_Params", "QRCodeDetectorAruco.Params", ["QRCodeDetectorAruco", "Params"], "qrcodedetectoraruco_params"),
+            ("cv::ximgproc::EdgeDrawing::Params", "ximgproc_EdgeDrawing_Params", "XImgProc.EdgeDrawing.Params", ["ximgproc", "EdgeDrawing", "Params"], "ximgproc_EdgeDrawing_Params"),
+            ("cv::structured_light::SinusoidalPattern::Params", "structured_light_SinusoidalPattern_Params", "StructuredLight.SinusoidalPattern.Params", ["structured_light", "SinusoidalPattern", "Params"], "structured_light_SinusoidalPattern_Params"),
+        ):
+            func = FuncInfo(cls_id, cls_id, f"{cname}::Params", True, "cv", False)
+            func.add_variant([f"cv.{cls_id}.Params", "", [], [], None, ""])
+            gen = MG.ModuleGenerator(mod_name)
+            gen.gen_constructor(cname, cls_id, func, ns_list)
+            gen.gen_property(cname, cls_id, "maxCategories", ClassProp(["int", "maxCategories", "", ["/RW"]]))
+
+            for kind in ("elixir", "erlang"):
+                assert gen.legacy_names[kind] == {(legacy, 0): "params", (legacy, 1): "params"}
+                gen.end(kind)
+
+            elixir = gen.get_generated_code("elixir")
+            assert f'@deprecated "Use params/0 instead"\n  def {legacy}(), do: params()\n' in elixir
+            assert f"def {legacy}(arg1), do: params(arg1)\n" in elixir
+
+            erlang = gen.get_generated_code("erlang")
+            assert f"{legacy}() ->\n  params().\n" in erlang
+            assert f"{legacy}(Arg1) ->\n  params(Arg1).\n" in erlang
+            assert f'{{{legacy}, 0, "use params/0 instead"}}' in gen.get_erlang_attributes()
+
+    def test_constructor_published_as_params_gets_no_alias(self, monkeypatch):
+        monkeypatch.setattr(MG, "unique_signatures", {})
+        monkeypatch.setattr(MG, "nif_declared", {})
+
+        func = FuncInfo("QRCodeEncoder_Params", "QRCodeEncoder_Params", "cv::QRCodeEncoder::Params::Params", True, "cv", False)
+        func.add_variant(["cv.QRCodeEncoder_Params.Params", "", [], [], None, ""])
+        gen = MG.ModuleGenerator("QRCodeEncoder.Params")
+        gen.gen_constructor("cv::QRCodeEncoder::Params", "QRCodeEncoder_Params", func, ["QRCodeEncoder", "Params"])
+
+        assert "params" in gen.function["elixir"]
+        assert gen.legacy_names == {"elixir": {}, "erlang": {}}
+        assert gen.get_erlang_attributes() == ""
+
+    def test_legacy_alias_is_skipped_when_the_old_name_is_a_real_function(self):
+        gen = MG.ModuleGenerator("ALIKED.Params")
+        gen.add_function("elixir", "aliked_params", 0, guards_count=0, generated_code="  def aliked_params(), do: :real\n")
+        gen.add_function("elixir", "params", 0, guards_count=0, generated_code="  def params(), do: :new\n")
+        gen.legacy_names["elixir"][("aliked_params", 0)] = "params"
+        gen.end("elixir")
+
+        elixir = gen.get_generated_code("elixir")
+        assert "@deprecated" not in elixir
+        assert elixir.count("def aliked_params()") == 1
 
 
 class TestOverloadGuardSpecificity:

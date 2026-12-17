@@ -125,7 +125,7 @@ defmodule Evision.BindingFixes.Test do
       assert Evision.MatShape.empty(shape) == true
     end
 
-    test "ALIKED.Params and QRCodeDetectorAruco.Params expose params/0 while existing constructors stay unchanged" do
+    test "ALIKED.Params and QRCodeDetectorAruco.Params expose params/0" do
       aliked_params =
         Evision.ALIKED.Params.params()
         |> Evision.ALIKED.Params.set_inputSize({320, 320})
@@ -134,7 +134,19 @@ defmodule Evision.BindingFixes.Test do
 
       qr_params = Evision.QRCodeDetectorAruco.Params.params()
       assert is_struct(qr_params, Evision.QRCodeDetectorAruco.Params)
+    end
 
+    test "renamed Params constructors keep their old names as deprecated aliases" do
+      for {module, legacy_name} <- [
+            {Evision.ALIKED.Params, :aliked_params},
+            {Evision.QRCodeDetectorAruco.Params, :qrcodedetectoraruco_params}
+          ] do
+        assert {{legacy_name, 0}, "Use params/0 instead"} in module.__info__(:deprecated)
+        assert is_struct(apply(module, legacy_name, []), module)
+      end
+    end
+
+    test "DNN text detection model constructors keep their names" do
       assert Code.ensure_loaded?(Evision.DNN.TextDetectionModelDB)
       assert function_exported?(Evision.DNN.TextDetectionModelDB, :textDetectionModelDB, 1)
       assert Code.ensure_loaded?(Evision.DNN.TextDetectionModelEAST)
