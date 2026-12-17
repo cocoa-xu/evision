@@ -1,4 +1,3 @@
-#ifdef HAVE_OPENCV_DNN
 #ifdef HAVE_OPENCV_OBJDETECT
 
 #include "opencv2/objdetect.hpp"
@@ -20,4 +19,3 @@ struct evisionVecConverter<Ptr<cv::mcc::CChecker>>
 typedef std::vector<cv::Ptr<cv::mcc::CChecker>> vector_Ptr_CChecker;
 
 #endif  // HAVE_OPENCV_OBJDETECT
-#endif  // HAVE_OPENCV_DNN
