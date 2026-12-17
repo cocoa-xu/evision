@@ -1888,10 +1888,7 @@ static bool evision_to_generic_vec(ErlNifEnv *env, ERL_NIF_TERM obj, std::vector
             }
         }
     }
-    
-    if (info.name != nullptr && strncmp(info.name, "netInputShape", 13) == 0) {
-        return false;
-    }
+
     return true;
 }
 
