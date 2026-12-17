@@ -7,7 +7,9 @@ defmodule Evision.BindingFixes.Test do
       board = Evision.ArUco.CharucoBoard.charucoBoard({5, 7}, 0.04, 0.02, dict)
       assert is_struct(board, Evision.ArUco.CharucoBoard)
 
-      img = Evision.ArUco.CharucoBoard.generateImage(board, {400, 560}, marginSize: 10, borderBits: 1)
+      img =
+        Evision.ArUco.CharucoBoard.generateImage(board, {400, 560}, marginSize: 10, borderBits: 1)
+
       assert is_struct(img, Evision.Mat)
       assert img.shape == {560, 400}
 
@@ -33,12 +35,14 @@ defmodule Evision.BindingFixes.Test do
         Evision.Mat.zeros({64, 64}, :u8)
         |> Evision.cvtColor(Evision.Constant.cv_COLOR_GRAY2BGR())
         |> Evision.rectangle({16, 16}, {40, 40}, {255, 255, 255}, thickness: -1)
+
       assert %Evision.TrackerMIL{} = Evision.TrackerMIL.init(tracker, frame1, {16, 16, 24, 24})
 
       frame2 =
         Evision.Mat.zeros({64, 64}, :u8)
         |> Evision.cvtColor(Evision.Constant.cv_COLOR_GRAY2BGR())
         |> Evision.rectangle({18, 16}, {42, 40}, {255, 255, 255}, thickness: -1)
+
       {x, y, w, h} = Evision.TrackerMIL.update(tracker, frame2)
       assert is_integer(x) and is_integer(y) and w > 0 and h > 0
     end
@@ -171,7 +175,9 @@ defmodule Evision.BindingFixes.Test do
 
       # Round-trip the UMat returned by get_descriptors/1
       empty_umat = Evision.Detail.ImageFeatures.get_descriptors(feat)
-      assert %Evision.Detail.ImageFeatures{} = Evision.Detail.ImageFeatures.set_descriptors(feat, empty_umat)
+
+      assert %Evision.Detail.ImageFeatures{} =
+               Evision.Detail.ImageFeatures.set_descriptors(feat, empty_umat)
 
       # Set from an Evision.Mat and read back via UMat.get/1
       src = Evision.Mat.literal([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]], :f32)
