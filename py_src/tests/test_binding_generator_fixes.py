@@ -372,6 +372,29 @@ class TestOverloadGuardSpecificity:
         for tp in ("String", "cv::String", "string", "std::string", "c_string"):
             assert _cpp_arg_specificity("bool") > _cpp_arg_specificity(tp)
 
+    def test_cpp_overload_tries_int_and_string_before_layer_id_and_dict_value(self):
+        for tp in ("LayerId", "DictValue", "dnn::DictValue", "cv::dnn::DictValue"):
+            assert _cpp_arg_specificity("int") > _cpp_arg_specificity("String") > _cpp_arg_specificity(tp)
+
+        net = ClassInfo("cv.dnn.Net")
+        net.issimple = True
+        variants = (
+            ["cv.dnn.Net.getLayer", "Ptr_Layer", [], [["int", "layerId", "", []]], None, ""],
+            ["cv.dnn.Net.getLayer", "Ptr_Layer", [], [["String", "layerName", "", []]], None, ""],
+            ["cv.dnn.Net.getLayer", "Ptr_Layer", [], [["LayerId", "layerId", "", []]], None, ""],
+        )
+        for ordered in (variants, tuple(reversed(variants))):
+            func = FuncInfo("dnn_Net", "getLayer", "getLayer", False, "cv.dnn", False)
+            for decl in ordered:
+                func.add_variant(decl)
+            cpp = func.gen_code(SimpleNamespace(classes={"dnn_Net": net}, enums={}, py_signatures={}))
+            arg_types = [
+                line.strip().split()[0]
+                for line in cpp.splitlines()
+                if line.strip().endswith(" layerId;") or line.strip().endswith(" layerName;")
+            ]
+            assert arg_types == ["int", "String", "LayerId"]
+
     def test_cpp_overload_orders_mat_before_umat(self):
         for order in (("UMat", "Mat"), ("Mat", "UMat")):
             func = FuncInfo("", "createLaplacePyr", "cv::detail::createLaplacePyr", False, "cv.detail", False)

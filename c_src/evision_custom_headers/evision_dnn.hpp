@@ -125,7 +125,7 @@ template<>
 bool evision_to(ErlNifEnv *env, ERL_NIF_TERM obj, dnn::DictValue &dv, const ArgInfo& info)
 {
     if (evision::nif::check_nil(env, obj)) {
-        return true; //Current state will be used
+        return info.has_default || info.outputarg;
     }
 
     ErlNifSInt64 int64_val;

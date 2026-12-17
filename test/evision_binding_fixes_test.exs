@@ -219,6 +219,72 @@ defmodule Evision.BindingFixes.Test do
       assert_in_delta Evision.DNN.DictValue.getRealValue(dv_real), 3.5, 1.0e-6
     end
 
+    @tag :dnn
+    test "DNN.Net.getLayer resolves layers by name and rejects unknown layer names" do
+      net = Evision.DNN.Net.net()
+
+      assert 1 ==
+               Evision.DNN.Net.addLayerToPrev(
+                 net,
+                 "leaky",
+                 "ReLU",
+                 Evision.Constant.cv_32F(),
+                 %{"negative_slope" => 0.5}
+               )
+
+      assert 2 ==
+               Evision.DNN.Net.addLayer(
+                 net,
+                 "relu",
+                 "ReLU",
+                 Evision.Constant.cv_32F(),
+                 %{}
+               )
+
+      leaky = Evision.DNN.Net.getLayer(net, "leaky")
+      assert is_struct(leaky, Evision.DNN.Layer)
+      assert Evision.DNN.Layer.get_name(leaky) == "leaky"
+      assert Evision.DNN.Layer.get_type(leaky) == "ReLU"
+
+      relu = Evision.DNN.Net.getLayer(net, "relu")
+      assert is_struct(relu, Evision.DNN.Layer)
+      assert Evision.DNN.Layer.get_name(relu) == "relu"
+
+      relu_kw = Evision.DNN.Net.getLayer(self: net, layerName: "relu")
+      assert is_struct(relu_kw, Evision.DNN.Layer)
+      assert Evision.DNN.Layer.get_name(relu_kw) == "relu"
+
+      # Legacy LayerId keyword call with a layer name string remains reachable.
+      leaky_layer_id = Evision.DNN.Net.getLayer(self: net, layerId: "leaky")
+      assert is_struct(leaky_layer_id, Evision.DNN.Layer)
+      assert Evision.DNN.Layer.get_name(leaky_layer_id) == "leaky"
+
+      assert {:error, _} = Evision.DNN.Net.getLayer(net, "nonexistent_layer")
+    end
+
+    @tag :dnn
+    test "DNN.Net.getLayer resolves ONNX graph engine layers by id and by name" do
+      net = Evision.DNN.readNetFromONNXBuffer(minimal_onnx_two_relu_model())
+      names = Evision.DNN.Net.getLayerNames(net)
+      assert "first_relu" in names
+      assert "second_relu" in names
+
+      for name <- ["first_relu", "second_relu"] do
+        id = Evision.DNN.Net.getLayerId(net, name)
+        assert id >= 0
+
+        by_id = Evision.DNN.Net.getLayer(net, id)
+        assert is_struct(by_id, Evision.DNN.Layer)
+        assert Evision.DNN.Layer.get_name(by_id) == name
+
+        by_name = Evision.DNN.Net.getLayer(net, name)
+        assert is_struct(by_name, Evision.DNN.Layer)
+        assert Evision.DNN.Layer.get_name(by_name) == name
+      end
+
+      assert {:error, _} = Evision.DNN.Net.getLayer(net, "nonexistent_layer")
+    end
+
     test "FileStorage.write preserves int, float, bool, string, and Mat values" do
       write_flags = Bitwise.bor(Evision.Constant.cv_WRITE(), Evision.Constant.cv_MEMORY())
       fs = Evision.FileStorage.fileStorage("test.yml", write_flags)
@@ -281,5 +347,74 @@ defmodule Evision.BindingFixes.Test do
       refute function_exported?(Evision, :orb_create, 0)
       refute function_exported?(Evision, :ORB_create, 0)
     end
+  end
+
+  defp minimal_onnx_two_relu_model do
+    node1 = onnx_node(["x"], ["h"], "first_relu", "Relu")
+    node2 = onnx_node(["h"], ["y"], "second_relu", "Relu")
+    input = onnx_tensor_value_info("x", [1, 4])
+    output = onnx_tensor_value_info("y", [1, 4])
+
+    graph =
+      IO.iodata_to_binary([
+        pb_bytes(1, node1),
+        pb_bytes(1, node2),
+        pb_bytes(2, "tiny_relu"),
+        pb_bytes(11, input),
+        pb_bytes(12, output)
+      ])
+
+    opset = pb_varint(2, 13)
+
+    IO.iodata_to_binary([
+      pb_varint(1, 7),
+      pb_bytes(7, graph),
+      pb_bytes(8, opset)
+    ])
+  end
+
+  defp onnx_node(inputs, outputs, name, op_type) do
+    IO.iodata_to_binary([
+      Enum.map(inputs, &pb_bytes(1, &1)),
+      Enum.map(outputs, &pb_bytes(2, &1)),
+      pb_bytes(3, name),
+      pb_bytes(4, op_type)
+    ])
+  end
+
+  defp onnx_tensor_value_info(name, dims) do
+    shape = Enum.map(dims, fn d -> pb_bytes(1, pb_varint(1, d)) end)
+
+    tensor_type =
+      IO.iodata_to_binary([
+        pb_varint(1, 1),
+        pb_bytes(2, IO.iodata_to_binary(shape))
+      ])
+
+    IO.iodata_to_binary([
+      pb_bytes(1, name),
+      pb_bytes(2, pb_bytes(1, tensor_type))
+    ])
+  end
+
+  defp pb_varint(field, val) when val >= 0 do
+    IO.iodata_to_binary([
+      encode_varint(Bitwise.bor(Bitwise.bsl(field, 3), 0)),
+      encode_varint(val)
+    ])
+  end
+
+  defp pb_bytes(field, bin) when is_binary(bin) do
+    IO.iodata_to_binary([
+      encode_varint(Bitwise.bor(Bitwise.bsl(field, 3), 2)),
+      encode_varint(byte_size(bin)),
+      bin
+    ])
+  end
+
+  defp encode_varint(n) when n < 128, do: <<n>>
+
+  defp encode_varint(n) do
+    <<Bitwise.bor(Bitwise.band(n, 0x7F), 0x80), encode_varint(Bitwise.bsr(n, 7))::binary>>
   end
 end

@@ -28,6 +28,11 @@ def _cpp_arg_specificity(argtype: str) -> int:
         return 2
     if argtype in ("Scalar", "cv::Scalar"):
         return 2
+    # evision_to(env, term, dnn::DictValue&) (and its LayerId typedef) accepts
+    # ints, doubles, and strings, so narrower overloads like getLayer(int) and
+    # getLayer(String) must be tried before it.
+    if argtype in ("LayerId", "DictValue", "dnn::DictValue", "cv::dnn::DictValue"):
+        return 1
     if argtype in ("Mat", "InputArray", "InputOutputArray"):
         return 1
     if "UMat" in argtype:
