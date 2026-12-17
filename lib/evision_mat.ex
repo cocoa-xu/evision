@@ -14,46 +14,71 @@ defmodule Evision.Mat do
 
   - `:u8`
   - `:u16`
+  - `:u32`
+  - `:u64`
+  - `:s8`
   - `:s16`
   - `:s32`
+  - `:s64`
   - `:f32`
   - `:f64`
   - `:f16`
+  - `:bf16`
   - `:f8_e4m3fn`
+  - `:f8_e4m3fnuz`
+  - `:bool`
 
   #### Tuple Form
 
   - `{:u, 8}`
   - `{:u, 16}`
+  - `{:u, 32}`
+  - `{:u, 64}`
   - `{:s, 8}`
   - `{:s, 16}`
   - `{:s, 32}`
+  - `{:s, 64}`
   - `{:f, 32}`
   - `{:f, 64}`
   - `{:f, 16}`
+  - `{:bf, 16}`
   - `{:f8_e4m3fn, 8}`, OpenCV's `CV_8F_E4M3FN`
+  - `{:f8_e4m3fnuz, 8}`, OpenCV's `CV_8F_E4M3FNUZ`
+  - `{:bool, 8}`, OpenCV's `CV_Bool`
 
   """
   @type mat_type ::
-          {:u, 8 | 16}
-          | {:s, 8 | 16 | 32}
+          {:u, 8 | 16 | 32 | 64}
+          | {:s, 8 | 16 | 32 | 64}
           | {:f, 32 | 64 | 16}
+          | {:bf, 16}
           | {:f8_e4m3fn, 8}
+          | {:f8_e4m3fnuz, 8}
+          | {:bool, 8}
           | :u8
           | :u16
+          | :u32
+          | :u64
           | :s8
           | :s16
           | :s32
+          | :s64
           | :f32
           | :f64
           | :f16
+          | :bf16
           | :f8_e4m3fn
+          | :f8_e4m3fnuz
+          | :bool
 
   @type mat_type_tuple_form ::
-          {:u, 8 | 16}
-          | {:s, 8 | 16 | 32}
+          {:u, 8 | 16 | 32 | 64}
+          | {:s, 8 | 16 | 32 | 64}
           | {:f, 32 | 64 | 16}
+          | {:bf, 16}
           | {:f8_e4m3fn, 8}
+          | {:f8_e4m3fnuz, 8}
+          | {:bool, 8}
 
   @typedoc """
   Type that represents an `Evision.Mat` struct.
@@ -1069,7 +1094,7 @@ defmodule Evision.Mat do
   end
 
   @doc namespace: :"cv.Mat"
-  @spec at(maybe_mat_in(), integer()) :: number() | {:error, String.t()}
+  @spec at(maybe_mat_in(), integer()) :: number() | boolean() | {:error, String.t()}
   def at(mat, position) when is_integer(position) and position >= 0 do
     mat = from_struct(mat)
 
@@ -2351,6 +2376,8 @@ defmodule Evision.Mat do
   defp compact_type_elem_size(:u16), do: 2
   defp compact_type_elem_size(:s16), do: 2
   defp compact_type_elem_size(:f8_e4m3fn), do: 1
+  defp compact_type_elem_size(:f8_e4m3fnuz), do: 1
+  defp compact_type_elem_size(:bool), do: 1
   defp compact_type_elem_size(:f16), do: 2
   defp compact_type_elem_size(:bf16), do: 2
   defp compact_type_elem_size(:u32), do: 4
@@ -2425,6 +2452,8 @@ defmodule Evision.Mat do
   defp check_unsupported_type({:u, 64} = type), do: type
   defp check_unsupported_type({:bf, 16} = type), do: type
   defp check_unsupported_type({:f8_e4m3fn, 8} = type), do: type
+  defp check_unsupported_type({:f8_e4m3fnuz, 8} = type), do: type
+  defp check_unsupported_type({:bool, 8} = type), do: type
   defp check_unsupported_type(:f16), do: {:f, 16}
   defp check_unsupported_type(:f32), do: {:f, 32}
   defp check_unsupported_type(:f64), do: {:f, 64}
@@ -2438,6 +2467,8 @@ defmodule Evision.Mat do
   defp check_unsupported_type(:u64), do: {:u, 64}
   defp check_unsupported_type(:bf16), do: {:bf, 16}
   defp check_unsupported_type(:f8_e4m3fn), do: {:f8_e4m3fn, 8}
+  defp check_unsupported_type(:f8_e4m3fnuz), do: {:f8_e4m3fnuz, 8}
+  defp check_unsupported_type(:bool), do: {:bool, 8}
 
   defp check_unsupported_type(type) do
     case type do

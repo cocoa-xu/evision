@@ -181,6 +181,14 @@ bool evision_to(ErlNifEnv *env, ERL_NIF_TERM o, Mat& m, const ArgInfo& info)
         else if (enif_is_identical(type_term, kAtomF8E4M3FN)) {
             nx_tensor_type = type = CV_8F_E4M3FN;
             originalElemSize = 1;
+        }
+        else if (enif_is_identical(type_term, kAtomF8E4M3FNUZ)) {
+            nx_tensor_type = type = CV_8F_E4M3FNUZ;
+            originalElemSize = 1;
+        }
+        else if (enif_is_identical(type_term, kAtomBool)) {
+            nx_tensor_type = type = CV_Bool;
+            originalElemSize = 1;
         } else {
             return false;
         }
@@ -269,6 +277,12 @@ bool evision_to(ErlNifEnv *env, ERL_NIF_TERM o, Mat& m, const ArgInfo& info)
                     break;
                 case CV_8F_E4M3FN:
                     m.at<double>(i) = cv::fp8_t::decodeLUT()[_do_cast_type<uint8_t, uint8_t>((const uint8_t *)oi)];
+                    break;
+                case CV_8F_E4M3FNUZ:
+                    m.at<double>(i) = cv::fp8a_t::decodeLUT()[_do_cast_type<uint8_t, uint8_t>((const uint8_t *)oi)];
+                    break;
+                case CV_Bool:
+                    m.at<double>(i) = _do_cast_type<uint8_t, uint8_t>((const uint8_t *)oi) != 0 ? 1.0 : 0.0;
                     break;
                 default:
                     break;

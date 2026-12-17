@@ -57,6 +57,8 @@ defmodule Evision.Internal.Structurise do
   def to_compact_type({:f, 16}), do: :f16
   def to_compact_type({:bf, 16}), do: :bf16
   def to_compact_type({:f8_e4m3fn, 8}), do: :f8_e4m3fn
+  def to_compact_type({:f8_e4m3fnuz, 8}), do: :f8_e4m3fnuz
+  def to_compact_type({:bool, 8}), do: :bool
   def to_compact_type({:f, 32}), do: :f32
   def to_compact_type({:f, 64}), do: :f64
   def to_compact_type({:c, 32}), do: :c32

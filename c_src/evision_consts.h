@@ -62,6 +62,8 @@ inline ERL_NIF_TERM kAtomF64;
 inline ERL_NIF_TERM kAtomBF;
 inline ERL_NIF_TERM kAtomBF16;
 inline ERL_NIF_TERM kAtomF8E4M3FN;
+inline ERL_NIF_TERM kAtomF8E4M3FNUZ;
+inline ERL_NIF_TERM kAtomBool;
 inline ERL_NIF_TERM kAtomUser;
 
 // atoms for cv::Moments

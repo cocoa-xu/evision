@@ -78,6 +78,18 @@ int get_binary_type(const std::string& t, int l, int n, int& type) {
             else type = CV_8F_E4M3FN;
             return true;
         }
+    } else if (t == "f8_e4m3fnuz") {
+        if (l == 8) {
+            if (n != 0) type = CV_8F_E4M3FNUZC(n);
+            else type = CV_8F_E4M3FNUZ;
+            return true;
+        }
+    } else if (t == "bool") {
+        if (l == 8) {
+            if (n != 0) type = CV_BoolC(n);
+            else type = CV_Bool;
+            return true;
+        }
     }
     return false;
 }
@@ -129,6 +141,16 @@ int get_compact_type(const std::string& compact, int n, int& type) {
             return true;
         }
     } else if (compact[0] == 'f') {
+        if (compact == "f8_e4m3fn") {
+            if (n != 0) type = CV_8F_E4M3FNC(n);
+            else type = CV_8F_E4M3FN;
+            return true;
+        }
+        if (compact == "f8_e4m3fnuz") {
+            if (n != 0) type = CV_8F_E4M3FNUZC(n);
+            else type = CV_8F_E4M3FNUZ;
+            return true;
+        }
         if (compact == "f16") {
             if (n != 0) type = CV_16FC(n);
             else type = CV_16F;
@@ -148,6 +170,11 @@ int get_compact_type(const std::string& compact, int n, int& type) {
         if (compact == "bf16") {
             if (n != 0) type = CV_16BFC(n);
             else type = CV_16BF;
+            return true;
+        }
+        if (compact == "bool") {
+            if (n != 0) type = CV_BoolC(n);
+            else type = CV_Bool;
             return true;
         }
     }
