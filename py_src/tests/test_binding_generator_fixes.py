@@ -431,3 +431,19 @@ class TestSnakeCaseNamespaceFunctions:
         assert "bitwise_and" in gen.function["erlang"]
         assert "orb_create" not in gen.function["elixir"]
         assert "ORB_create" not in gen.function["elixir"]
+
+    def test_snake_case_ns_function_outside_the_allowed_prefixes_is_skipped(self, monkeypatch):
+        monkeypatch.setattr(MG, "unique_signatures", {})
+        monkeypatch.setattr(MG, "nif_declared", {})
+
+        func = FuncInfo("", "denoise_TVL1", "cv::denoise_TVL1", False, "cv", False)
+        func.add_variant([
+            "cv.denoise_TVL1", "void", [],
+            [["vector_Mat", "observations", "", []], ["Mat", "result", "", ["/IO"]]],
+            None, "",
+        ])
+        gen = MG.ModuleGenerator("Evision")
+        gen.gen_ns_method("cv", "denoise_TVL1", func, namespace_list=None)
+
+        assert "denoise_TVL1" not in gen.function.get("elixir", {})
+        assert "denoise_TVL1" not in gen.function.get("erlang", {})

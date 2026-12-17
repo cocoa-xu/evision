@@ -19,6 +19,10 @@ else:
 unique_signatures = {}
 nif_declared = {}
 
+# Namespace functions with an underscore in their name are skipped unless they
+# start with one of these prefixes.
+snake_case_ns_func_prefixes = ('bitwise_',)
+
 
 def _guard_specificity(guard: str) -> int:
     """Rank a single positional argument guard from broadest (0) to narrowest (5).
@@ -557,6 +561,8 @@ class ModuleGenerator(object):
 
                     if module_func_name.startswith(full_qualified_name+'_'):
                         module_func_name = module_func_name[len(full_qualified_name)+1:]
+                    if '_' in module_func_name and not module_func_name.startswith(snake_case_ns_func_prefixes):
+                        return
                 else:
                     module_func_name = name
 
