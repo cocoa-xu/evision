@@ -458,6 +458,44 @@ bool evision_to(ErlNifEnv *env, ERL_NIF_TERM obj, cv::Ptr<cv::Feature2D> &featur
         return info.has_default || info.outputarg;
     }
 
+    {
+        using source_type = evision_res<cv::Ptr<cv::Feature2D>>;
+        source_type * in_res;
+        if (enif_get_resource(env, obj, source_type::type, (void **)&in_res) ) {
+            feature = in_res->val;
+            return true;
+        }
+    }
+
+    {
+        using source_type = evision_res<cv::Ptr<cv::ALIKED>>;
+        source_type * in_res;
+        if (enif_get_resource(env, obj, source_type::type, (void **)&in_res) ) {
+            feature = in_res->val;
+            return true;
+        }
+    }
+
+#ifdef HAVE_OPENCV_DNN
+    {
+        using source_type = evision_res<cv::Ptr<cv::DISK>>;
+        source_type * in_res;
+        if (enif_get_resource(env, obj, source_type::type, (void **)&in_res) ) {
+            feature = in_res->val;
+            return true;
+        }
+    }
+
+    {
+        using source_type = evision_res<cv::Ptr<cv::XFeat>>;
+        source_type * in_res;
+        if (enif_get_resource(env, obj, source_type::type, (void **)&in_res) ) {
+            feature = in_res->val;
+            return true;
+        }
+    }
+#endif
+
 #ifdef HAVE_OPENCV_XFEATURES2D
     {
         using source_type = evision_res<cv::Ptr<cv::xfeatures2d::AKAZE>>;
@@ -702,6 +740,54 @@ bool evision_to(ErlNifEnv *env, ERL_NIF_TERM obj, cv::Ptr<cv::Feature2D> &featur
     }
 
 #endif
+
+    return false;
+}
+
+template<>
+bool evision_to(ErlNifEnv *env, ERL_NIF_TERM obj, cv::Ptr<cv::DescriptorMatcher> &matcher, const ArgInfo& info)
+{
+    if (evision::nif::check_nil(env, obj)) {
+        return info.has_default || info.outputarg;
+    }
+
+    {
+        using source_type = evision_res<cv::Ptr<cv::DescriptorMatcher>>;
+        source_type * in_res;
+        if (enif_get_resource(env, obj, source_type::type, (void **)&in_res) ) {
+            matcher = in_res->val;
+            return true;
+        }
+    }
+
+    {
+        using source_type = evision_res<cv::Ptr<cv::BFMatcher>>;
+        source_type * in_res;
+        if (enif_get_resource(env, obj, source_type::type, (void **)&in_res) ) {
+            matcher = in_res->val;
+            return true;
+        }
+    }
+
+#ifdef HAVE_OPENCV_FLANN
+    {
+        using source_type = evision_res<cv::Ptr<cv::FlannBasedMatcher>>;
+        source_type * in_res;
+        if (enif_get_resource(env, obj, source_type::type, (void **)&in_res) ) {
+            matcher = in_res->val;
+            return true;
+        }
+    }
+#endif
+
+    {
+        using source_type = evision_res<cv::Ptr<cv::LightGlueMatcher>>;
+        source_type * in_res;
+        if (enif_get_resource(env, obj, source_type::type, (void **)&in_res) ) {
+            matcher = in_res->val;
+            return true;
+        }
+    }
 
     return false;
 }

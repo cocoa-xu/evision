@@ -221,7 +221,7 @@ def map_argtype_to_guard_elixir(argname, argtype, classname: Optional[str] = Non
         if resolve_parsed_enum(argtype, classname, decl) is not None:
             return f'is_integer({argname})'
         _, struct_name = is_struct(argtype, also_get='struct_name', classname=classname)
-        if struct_name == 'Evision.Feature2D':
+        if struct_name in ('Evision.Feature2D', 'Evision.DescriptorMatcher'):
             return f''
         if struct_name == 'Evision.MatShape':
             return f'(is_list({argname}) or is_struct({argname}, Evision.MatShape))'
