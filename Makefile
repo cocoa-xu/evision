@@ -40,8 +40,7 @@ OPENCV_CONTRIB_DIR = $(OPENCV_ROOT_DIR)/opencv_contrib-$(OPENCV_CONTRIB_VER)
 OPENCV_CONFIGURATION_PRIVATE_HPP = $(OPENCV_DIR)/modules/core/include/opencv2/core/utils/configuration.private.hpp
 PYTHON3_EXECUTABLE = $(shell which python3)
 CMAKE_OPENCV_BUILD_DIR = $(MIX_APP_PATH)/cmake_opencv_$(OPENCV_VER)
-CMAKE_OPENCV_MODULE_SELECTION ?= -D BUILD_opencv_python2=OFF \
--D BUILD_opencv_python3=OFF \
+CMAKE_OPENCV_MODULE_SELECTION ?= -D BUILD_opencv_python3=OFF \
 -D BUILD_opencv_gapi=OFF
 CMAKE_OPENCV_IMG_CODER_SELECTION ?= -D BUILD_PNG=ON \
 -D BUILD_JPEG=ON \
@@ -120,7 +119,7 @@ ifdef TARGET_GCC_FLAGS
 endif
 
 # evision
-# OpenCV 4.13.0 produces one JSON config from CMake regardless of whether
+# OpenCV 4.13.0+ produces one JSON config from CMake regardless of whether
 # contrib is enabled; the contrib variant just adds more entries.
 OPENCV_HEADERS_TXT = $(CMAKE_OPENCV_BUILD_DIR)/modules/python_bindings_generator/gen_python_config.json
 CONFIGURATION_PRIVATE_HPP = $(C_SRC)/configuration.private.hpp
@@ -209,7 +208,7 @@ $(HEADERS_TXT): $(CONFIGURATION_PRIVATE_HPP)
 			-D BUILD_PERF_TESTS=OFF \
 			-D OPENCV_ENABLE_NONFREE=OFF \
 			-D OPENCV_GENERATE_PKGCONFIG=ON \
-			-D OPENCV_PC_FILE_NAME=opencv4.pc \
+			-D OPENCV_PC_FILE_NAME=opencv5.pc \
 			-D BUILD_ZLIB=ON \
 			-D BUILD_HARFBUZZ=ON \
 			-D WITH_UNIFONT=ON \
@@ -302,6 +301,6 @@ $(EVISION_SO): $(C_SRC_HEADERS_TXT) $(OPENCV_CONFIG_CMAKE)
 clean_dev:
 	@echo "rm -rf src/generated"
 	@echo "rm -rf lib/generated"
-	@echo "rm -f $(C_SRC)/headers.txt"
-	@echo "rm -f $(C_SRC)/headers-contrib.txt"
+	@echo "rm -f $(C_SRC)/gen_python_config.json"
+	@echo "rm -f $(C_SRC)/gen_python_config-contrib.json"
 	@echo "rm -rf _build/dev/lib/evision"

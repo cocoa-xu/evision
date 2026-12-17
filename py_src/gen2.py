@@ -78,8 +78,8 @@ if __name__ == "__main__":
             raise RuntimeError(f"unknown value found in EVISION_GENERATE_LANG: `{l}`. Allowed values are `elixir`, `erlang`")
 
     # default
-    enabled_modules = ['calib3d', 'core', 'features2d', 'flann', 'highgui', 'imgcodecs', 'imgproc', 'ml', 'photo',
-                       'stitching', 'ts', 'video', 'videoio', 'dnn']
+    enabled_modules = ['calib', 'core', 'dnn', 'features', 'flann', 'geometry', 'highgui', 'imgcodecs', 'imgproc',
+                       'objdetect', 'photo', 'ptcloud', 'stereo', 'stitching', 'ts', 'video', 'videoio']
     if len(args.modules) > 0:
         enabled_modules = args.modules.split(",")
     generator = Pipeline(enabled_modules, lang)

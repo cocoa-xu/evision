@@ -1138,43 +1138,47 @@ defmodule Evision.MixProject do
   end
 
   @module_configuration %{
-    # opencv/opencv_contrib
+    # opencv/opencv_contrib (OpenCV 5.1.0)
     opencv: [
       # module name: is_enabled
       # note that these true values here only mean that we requested
       # these module to be compiled
       # some of them can be disabled due to dependency issues
-      calib3d: true,
+      calib: true,
       core: true,
       dnn: true,
-      features2d: true,
+      features: true,
       flann: true,
+      geometry: true,
       highgui: true,
       imgcodecs: true,
       imgproc: true,
-      ml: true,
+      objdetect: true,
       photo: true,
+      ptcloud: true,
+      stereo: true,
       stitching: true,
       ts: true,
       video: true,
       videoio: true,
-      gapi: false,
       world: false,
-      python2: false,
       python3: false,
       java: false
     ],
     opencv_contrib: [
-      aruco: true,
-      barcode: true,
+      alphamat: true,
       bgsegm: true,
       bioinspired: true,
+      ccalib: true,
       dnn_superres: true,
       face: true,
+      fuzzy: true,
       hfs: true,
       img_hash: true,
+      intensity_transform: true,
       line_descriptor: true,
-      mcc: true,
+      ml: true,
+      phase_unwrapping: true,
       plot: true,
       quality: true,
       rapid: true,
@@ -1182,25 +1186,33 @@ defmodule Evision.MixProject do
       rgbd: true,
       saliency: true,
       shape: true,
-      stereo: true,
+      signal: true,
       structured_light: true,
       surface_matching: true,
       text: true,
       tracking: true,
       wechat_qrcode:
-        System.get_env("MIX_TARGET") != "ios" or System.get_env("MIX_TARGET") != "xros",
+        System.get_env("MIX_TARGET") != "ios" and System.get_env("MIX_TARGET") != "xros",
       xfeatures2d: true,
       ximgproc: true,
+      xobjdetect: true,
       xphoto: true,
+      xstereo: true,
+
+      # disabled: requires external system libraries (libfreetype2/harfbuzz, HDF5)
+      # built-in imgproc putText uses OpenCV 5's bundled HarfBuzz + fonts instead
+      freetype: false,
+      hdf: false,
 
       # no bindings yet
       datasets: false,
       dnn_objdetect: false,
       dpm: false,
+      gapi: false,
       optflow: false,
       sfm: false,
-      videostab: false,
-      xobjdetect: true
+      superres: false,
+      videostab: false
     ],
     cuda: [
       cudaarithm: true,
@@ -1261,7 +1273,17 @@ defmodule Evision.MixProject do
     end
 
     all_modules =
-      Enum.map(mc.opencv, fn {m, _} -> m end) ++ Enum.map(mc.opencv_contrib, fn {m, _} -> m end)
+      Enum.map(mc.opencv, fn {m, _} -> m end) ++
+        if enable_opencv_contrib do
+          Enum.map(mc.opencv_contrib, fn {m, _} -> m end)
+        else
+          []
+        end ++
+        if enable_opencv_cuda and enable_opencv_contrib do
+          Enum.map(mc.cuda, fn {m, _} -> m end)
+        else
+          []
+        end
 
     enabled_modules =
       Enum.filter(mc.opencv, fn {_, e} -> e end) ++
@@ -1270,7 +1292,7 @@ defmodule Evision.MixProject do
         else
           []
         end ++
-        if enable_opencv_cuda do
+        if enable_opencv_cuda and enable_opencv_contrib do
           Enum.filter(mc.cuda, fn {_, e} -> e end)
         else
           []
