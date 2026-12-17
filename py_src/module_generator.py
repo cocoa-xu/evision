@@ -20,6 +20,24 @@ unique_signatures = {}
 nif_declared = {}
 
 
+def _guard_specificity(guard: str) -> int:
+    """Rank a single positional argument guard from broadest (0) to narrowest (5).
+
+    Clauses of the same arity are ordered by descending specificity so narrower
+    guards (e.g. is_integer, is_number) always precede wider union guards
+    (e.g. Scalar or the InputArray compound Mat/number/tuple guard).
+    """
+    if not guard:
+        return 0
+    if 'Evision.Mat)' in guard and 'is_number(' in guard and 'is_tuple(' in guard:
+        return 2
+    if ('is_number(' in guard and 'is_tuple(' in guard) or ('Evision.Mat)' in guard and 'Nx.Tensor)' in guard):
+        return 3
+    if guard.startswith('is_number(') or ('is_tuple(' in guard and ' or ' in guard):
+        return 4
+    return 5
+
+
 def _guard_subsumes(prior, current):
     # Whether a clause guarded by `prior` makes a later clause guarded by `current`
     # unreachable. True when, position by position, the guards are equal, or the
@@ -404,6 +422,8 @@ class ModuleGenerator(object):
         #   entry: list
         #     entry: guard
         func_guards = {}
+        norm_guards = {}
+        active_variants = []
         for i in range(len(func.variants)):
             func_variant = func.variants[i]
             if 'detectTextRectangles' in func.name:
@@ -413,10 +433,13 @@ class ModuleGenerator(object):
                 if len(func_variant.py_outlist) == 1:
                     continue
 
+            active_variants.append(func_variant)
             for kind in function_templates:
                 if func_guards.get(kind, None) is None:
                     func_guards[kind] = []
+                    norm_guards[kind] = []
                 func_guards[kind].append(func_variant.function_guard(kind))
+                norm_guards[kind].append(func_variant.normalized_guard(kind))
             sign_added = False
             if "readNet" in func_name:
                 if len(func_variant.py_arglist) > 0:
@@ -429,9 +452,20 @@ class ModuleGenerator(object):
 
         # ======== step 4.2 prepare for generating binding code for each kind ========
         for kind in function_templates:
-            # get a sorted list based on the number of guards in descending order
-            # i.e., function variant that has the most number of constraints will be the first element in the list
-            func_guards_len_desc = list(reversed(argsort([len(g) for g in func_guards[kind]])))
+            # Order variants by guard count desc, then guard specificity desc so
+            # narrower guards (is_integer, is_number) run before wider union
+            # guards (is_number, Scalar, InputArray), then opts-capable variants
+            # before non-opts ones with identical guards.
+            func_guards_len_desc = sorted(
+                range(len(active_variants)),
+                key=lambda idx: (
+                    len(func_guards[kind][idx]),
+                    sum(_guard_specificity(g) for g in norm_guards[kind][idx]),
+                    int(active_variants[idx].has_opts),
+                    idx,
+                ),
+                reverse=True,
+            )
             more_than_one_variant = len(func_guards_len_desc) > 1
             named_args_generated = False
             # (normalized_guard, has_opts) of the variants already emitted for each
@@ -446,9 +480,10 @@ class ModuleGenerator(object):
                 function_code = StringIO()
 
                 # gather some basic information of current function variant
-                func_variant = func.variants[i]
+                func_variant = active_variants[i]
                 function_sign = erl_signatures[i]
                 func_guard = func_guards[kind][i]
+                func_guard_spec_score = sum(_guard_specificity(g) for g in norm_guards[kind][i])
                 is_instance_method = is_ns == False and func.classname and not func.is_static and not is_constructor
                 func_args, func_args_with_opts = func_variant.func_args(kind, instance_method=is_instance_method)
 
@@ -474,6 +509,8 @@ class ModuleGenerator(object):
                     return
 
                 if is_ns:
+                    if func.isconstructor or getattr(func, 'is_static_mirror', False):
+                        return
                     # we intentionally ignore some functions
                     rejected, module_func_name = self._reject_ns_func(full_qualified_name, func.name, module_func_name)
                     if rejected:
@@ -481,8 +518,6 @@ class ModuleGenerator(object):
 
                     if module_func_name.startswith(full_qualified_name+'_'):
                         module_func_name = module_func_name[len(full_qualified_name)+1:]
-                    if '_' in module_func_name:
-                        return
                 else:
                     module_func_name = name
 
@@ -490,10 +525,12 @@ class ModuleGenerator(object):
                 if rejected:
                     return
 
-                if '_' in module_func_name and len(namespace_list) > 1:
+                if '_' in module_func_name and namespace_list is not None and len(namespace_list) > 1:
                     prefix = '_'.join([map_argname('elixir', ns) for ns in namespace_list[:-1]])
                     prefix += '_'
                     if module_func_name.startswith(prefix):
+                        module_func_name = module_func_name[len(prefix):]
+                    elif is_constructor and module_func_name.lower().startswith(prefix.lower()):
                         module_func_name = module_func_name[len(prefix):]
 
                 if len(module_func_name) > 0 and not ('a' <= module_func_name[0] <= 'z'):
@@ -513,9 +550,6 @@ class ModuleGenerator(object):
                         argname, _, argtype = func_variant.py_arglist[0]
                         if 'buffer' in argname and argtype == 'vector_uchar':
                             module_func_name += 'Buffer'
-
-                if "qrcodeencoder_params" == module_func_name:
-                    module_func_name = 'params'
 
                 global unique_signatures
                 usign = ''
@@ -690,7 +724,7 @@ class ModuleGenerator(object):
                             raise RuntimeError(f"unknown kind `{kind}`")
 
                         self.add_function(kind, module_func_name, func_arity,
-                            guards_count=3 + len(func_guard),
+                            guards_count=(3 + len(func_guard)) * 1000 + func_guard_spec_score,
                             generated_code=function_code.getvalue()
                         )
                         # "empty" buffer in function_code
@@ -749,7 +783,7 @@ class ModuleGenerator(object):
                             named_args_code.write('    |> to_struct()\n'
                                  '  end\n')
                             self.add_function(kind, module_func_name, 1,
-                                guards_count=99,
+                                guards_count=99_000,
                                 generated_code=named_args_code.getvalue()
                             )
                         elif kind == 'erlang':
@@ -763,10 +797,10 @@ class ModuleGenerator(object):
                                     f'  Ret = evision_nif:{nif_name}(NamedArgs_),\n')
                             named_args_code.write("  to_struct(Ret).\n\n")
                             self.add_function(kind, module_func_name, 1,
-                                guards_count=99,
+                                guards_count=99_000,
                                 generated_code=named_args_code.getvalue()
                             )
-                    self.add_function(kind, module_func_name, func_arity, guards_count=len(func_guard), generated_code=function_code.getvalue())
+                    self.add_function(kind, module_func_name, func_arity, guards_count=len(func_guard) * 1000 + func_guard_spec_score, generated_code=function_code.getvalue())
 
     def _reject_ns_func(self, full_qualified_name: str, class_name: str, func_name: str):
         if func_name != f'{evision_nif_prefix()}{class_name}':

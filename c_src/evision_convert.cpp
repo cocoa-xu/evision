@@ -459,6 +459,21 @@ bool evision_to(ErlNifEnv *env, ERL_NIF_TERM o, cv::UMat& m, const ArgInfo& info
         return false;
     }
 
+    evision_res<cv::Ptr<cv::UMat>> * ptr_res;
+    if( enif_get_resource(env, o, evision_res<cv::Ptr<cv::UMat>>::type, (void **)&ptr_res) ) {
+        if (ptr_res->val) {
+            ptr_res->val->copyTo(m);
+            return true;
+        }
+        return false;
+    }
+
+    cv::Mat tmp;
+    if (evision_to(env, o, tmp, info)) {
+        tmp.copyTo(m);
+        return true;
+    }
+
     return false;
 }
 

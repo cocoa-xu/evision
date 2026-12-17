@@ -33,6 +33,7 @@ class ClassInfo(object):
         self.ismap = False
         self.issimple = False
         self.isalgorithm = False
+        self.stype = "class"
         self.methods = {}
         self.props = []
         self.mappables = []
@@ -137,6 +138,8 @@ class ClassInfo(object):
 
     def _add_methods_from_class(self, from_class, existing_methods):
         for base_method_name in from_class.methods:
+            if from_class.methods[base_method_name].is_static:
+                continue
             if base_method_name not in existing_methods:
                 base_method = from_class.methods[base_method_name].__deepcopy__()
                 for v in base_method.variants:
