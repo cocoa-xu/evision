@@ -1,5 +1,62 @@
 # Changelog
 
+## Unreleased
+
+### Compatibility
+
+- Precompiled macOS `x86_64` builds are no longer provided. Precompiled macOS
+  binaries now target Apple Silicon (`aarch64`) only
+  ([#454](https://github.com/cocoa-xu/evision/pull/454)).
+- Boolean arguments now accept only `true` and `false` as atoms. Passing any
+  other atom, such as `:yes`, now fails instead of being treated as `false`
+  ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+- Removed `Evision.Detail.AffineBestOf2NearestMatcher.create/0,1` and
+  `Evision.Detail.BestOf2NearestRangeMatcher.create/0,1`. They called
+  `BestOf2NearestMatcher.create` and returned the base class instead. Use
+  `affineBestOf2NearestMatcher/0,1` and `bestOf2NearestRangeMatcher/0,1`
+  instead ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+- Renamed nested `Params` constructors such as
+  `Evision.ALIKED.Params.aliked_params/0` and
+  `Evision.QRCodeDetectorAruco.Params.qrcodedetectoraruco_params/0` to
+  `params/0`. The old names still work as deprecated aliases
+  ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+
+### Added
+
+- Exposed `Evision.bitwise_and/2,3`, `Evision.bitwise_or/2,3`,
+  `Evision.bitwise_xor/2,3`, and `Evision.bitwise_not/1,2`, including the
+  optional `mask:` argument
+  ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+- Added zero-argument constructors for simple structs that had none, such as
+  `Evision.TriangleRasterizeSettings`, `Evision.MSTEdge`, `Evision.MatShape`,
+  and `Evision.Detail.CameraParams`
+  ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+
+### Fixed
+
+- Precompiled Linux and FreeBSD shared libraries are aligned to 64 KB pages so
+  they load on 4 KB, 16 KB, and 64 KB kernels
+  ([#452](https://github.com/cocoa-xu/evision/pull/452)).
+- Subclasses across 29 more OpenCV base classes now expose their inherited
+  methods, including `Evision.ArUco.CharucoBoard.generateImage/2,3`,
+  `Evision.TrackerVit.init/3` and `update/2`, `Evision.DISOpticalFlow.calc/4`,
+  and `Evision.TonemapReinhard.process/2`
+  ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+- Overloaded functions now try narrower types before broader ones. For example,
+  `Evision.applyColorMap/2` takes an integer colormap constant,
+  `Evision.Octree.createWithDepth/2` takes a numeric size,
+  `Evision.DNN.DictValue.dictValue/1` keeps integers separate from floats, and
+  `Evision.FileStorage.write/3` writes booleans as booleans instead of strings
+  ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+- `Evision.DNN.Net.getLayer/2` now returns the requested layer when given a
+  layer name or id `0` on ONNX models, and returns `{:error, _}` for unknown
+  names. Previously it returned layer `0` (`"_input"`)
+  ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+- Passing an `Evision.UMat` or `Evision.Mat` to a C++ `cv::UMat` parameter,
+  such as `Evision.Detail.ImageFeatures.set_descriptors/2`, now works instead
+  of failing with a type mismatch
+  ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+
 ## v1.2.0-rc.1 (2026-11-26)
 
 Second release candidate for v1.2.0. Changes below are relative to
