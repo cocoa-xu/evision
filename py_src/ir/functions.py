@@ -341,7 +341,17 @@ class FuncInfo(object):
                         # the requested size equals the source size. It never
                         # retains the Mat input beyond this call.
                         borrowed = self.cname == "cv::resize" and a.name == "src" and a.tp == "Mat"
-                        code_cvt_list.append("evision_to_safe(env, %s, %s, %s)" % (erl_term, a.name, a.crepr(defval, borrowed=borrowed)))
+                        # imdecode* functions only read an encoded byte buffer
+                        # during the NIF call, so raw BEAM binaries are accepted.
+                        binary_buf = (
+                            self.cname in ("cv::imdecodeanimation", "cv::imdecodeWithMetadata", "cv::imdecodemulti")
+                            and a.name == "buf"
+                            and a.tp == "Mat"
+                        )
+                        code_cvt_list.append(
+                            "evision_to_safe(env, %s, %s, %s)"
+                            % (erl_term, a.name, a.crepr(defval, borrowed=borrowed, binary_buf=binary_buf))
+                        )
                         if elixir_argname == 'outBlobNames':
                             # outBlobNames cannot be `[]`
                             code_cvt_list.append("%s.size() > 0" % (a.name,))

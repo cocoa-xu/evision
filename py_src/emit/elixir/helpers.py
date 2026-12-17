@@ -6,6 +6,12 @@ from typing import Optional
 
 from helper import *
 
+_BINARY_BUF_DECLS = frozenset((
+    'cv.imdecodeanimation',
+    'cv.imdecodeWithMetadata',
+    'cv.imdecodemulti',
+))
+
 
 def when_guard_elixir(func_guard_data: list):
     when_guard = ' '
@@ -105,6 +111,8 @@ def map_argtype_in_spec_elixir(classname: str, argtype: str, is_in: bool, decl: 
     elif argtype == 'Range':
         return '{integer(), integer()} | :all'
     elif is_in and argtype in ['Mat', 'UMat', 'cv::Mat', 'cv::UMat']:
+        if decl and decl[0] in _BINARY_BUF_DECLS:
+            return 'binary() | Evision.Mat.maybe_mat_in()'
         return 'Evision.Mat.maybe_mat_in()'
     elif argtype == 'QRCodeDetectorAruco_Params':
         return 'Evision.QRCodeDetectorAruco.Params.t()'
@@ -226,6 +234,8 @@ def map_argtype_to_guard_elixir(argname, argtype, classname: Optional[str] = Non
         if struct_name == 'Evision.MatShape':
             return f'(is_list({argname}) or is_struct({argname}, Evision.MatShape))'
         if struct_name == 'Evision.Mat':
+            if decl and decl[0] in _BINARY_BUF_DECLS:
+                return f'(is_binary({argname}) or is_struct({argname}, Evision.Mat) or is_struct({argname}, Nx.Tensor) or is_number({argname}) or is_tuple({argname}))'
             return f'(is_struct({argname}, Evision.Mat) or is_struct({argname}, Nx.Tensor) or is_number({argname}) or is_tuple({argname}))'
         else:
             return f'is_struct({argname}, {struct_name})'

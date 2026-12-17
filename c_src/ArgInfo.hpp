@@ -11,6 +11,7 @@ private:
     static const uint32_t arg_has_default_flag   = 0x10;
     static const uint32_t arg_input_only_flag    = 0x20;
     static const uint32_t arg_borrowed_input_flag = 0x40;
+    static const uint32_t arg_binary_buf_flag    = 0x80;
 
 public:
     const char* name;
@@ -28,11 +29,15 @@ public:
     // Read only during this NIF call. Neither a result nor a retained OpenCV
     // object may refer to this input's storage after the call returns.
     bool borrowed_input;
+    // Read-only encoded byte buffer (e.g. cv::imdecode*): accepts a raw BEAM
+    // binary as a 1xN CV_8UC1 view valid for the duration of the NIF call.
+    bool binary_buf;
     // more fields may be added if necessary
 
     // Flag value for hand-written modules: ArgInfo("src", ArgInfo::INPUT_ONLY).
     static const uint32_t INPUT_ONLY = arg_input_only_flag;
     static const uint32_t BORROWED_INPUT = arg_input_only_flag | arg_borrowed_input_flag;
+    static const uint32_t BINARY_BUF = arg_input_only_flag | arg_binary_buf_flag;
 
     ArgInfo(const char* name_, uint32_t arg_) :
         name(name_),
@@ -42,7 +47,8 @@ public:
         nd_mat((arg_ & arg_nd_mat_flag) != 0),
         has_default((arg_ & arg_has_default_flag) != 0),
         input_only((arg_ & arg_input_only_flag) != 0),
-        borrowed_input(input_only && !outputarg && (arg_ & arg_borrowed_input_flag) != 0) {}
+        borrowed_input(input_only && !outputarg && (arg_ & arg_borrowed_input_flag) != 0),
+        binary_buf(input_only && !outputarg && (arg_ & arg_binary_buf_flag) != 0) {}
 
 private:
     ArgInfo(const ArgInfo&) = delete;

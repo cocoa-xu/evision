@@ -83,6 +83,23 @@ bool evision_to(ErlNifEnv *env, ERL_NIF_TERM o, Mat& m, const ArgInfo& info)
         return false;
     }
 
+    if (info.binary_buf && enif_is_binary(env, o))
+    {
+        ErlNifBinary bin;
+        if (!enif_inspect_binary(env, o, &bin)) {
+            return false;
+        }
+        if (bin.size > (size_t)std::numeric_limits<int>::max()) {
+            return false;
+        }
+        if (bin.size == 0) {
+            m = Mat();
+        } else {
+            m = Mat(1, (int)bin.size, CV_8UC1, bin.data);
+        }
+        return true;
+    }
+
     // Nx.tensor
     if (enif_is_map(env, o))
     {
