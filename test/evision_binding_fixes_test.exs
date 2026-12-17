@@ -24,6 +24,7 @@ defmodule Evision.BindingFixes.Test do
       assert_in_delta rz, 0.0, 1.0e-4
     end
 
+    @tag :video
     test "TrackerMIL inherits Tracker init and update" do
       tracker = Evision.TrackerMIL.create()
       assert is_struct(tracker, Evision.TrackerMIL)
@@ -42,6 +43,7 @@ defmodule Evision.BindingFixes.Test do
       assert is_integer(x) and is_integer(y) and w > 0 and h > 0
     end
 
+    @tag :video
     test "TrackerVit exports inherited Tracker methods" do
       assert Code.ensure_loaded?(Evision.TrackerVit)
       assert function_exported?(Evision.TrackerVit, :init, 3)
@@ -49,6 +51,7 @@ defmodule Evision.BindingFixes.Test do
       assert function_exported?(Evision.TrackerVit, :getTrackingScore, 1)
     end
 
+    @tag :video
     test "DISOpticalFlow inherits DenseOpticalFlow.calc" do
       flow_alg = Evision.DISOpticalFlow.create()
       assert is_struct(flow_alg, Evision.DISOpticalFlow)
@@ -64,6 +67,7 @@ defmodule Evision.BindingFixes.Test do
       assert flow.shape == {64, 64, 2}
     end
 
+    @tag :photo
     test "TonemapReinhard inherits Tonemap.process and getGamma" do
       tonemap = Evision.createTonemapReinhard(gamma: 2.2)
       assert is_struct(tonemap, Evision.TonemapReinhard)
@@ -76,6 +80,7 @@ defmodule Evision.BindingFixes.Test do
       assert ldr.shape == {32, 32, 3}
     end
 
+    @tag :stitching
     test "static factory methods on base classes are not flattened into derived classes" do
       assert Code.ensure_loaded?(Evision.Detail.GainCompensator)
       assert function_exported?(Evision.Detail.GainCompensator, :feed, 4)
@@ -88,6 +93,8 @@ defmodule Evision.BindingFixes.Test do
   end
 
   describe "default constructors for simple structs and nested Params" do
+    # TriangleRasterizeSettings lives in ptcloud, which OpenCV builds only with video.
+    @tag :video
     test "TriangleRasterizeSettings default constructor and setters work" do
       settings =
         Evision.TriangleRasterizeSettings.triangleRasterizeSettings()
@@ -113,6 +120,7 @@ defmodule Evision.BindingFixes.Test do
       assert_in_delta Evision.MSTEdge.get_weight(edge), 2.5, 1.0e-6
     end
 
+    @tag :stitching
     test "Detail.CameraParams and MatShape default constructors work" do
       cam =
         Evision.Detail.CameraParams.cameraParams()
@@ -146,6 +154,7 @@ defmodule Evision.BindingFixes.Test do
       end
     end
 
+    @tag :dnn
     test "DNN text detection model constructors keep their names" do
       assert Code.ensure_loaded?(Evision.DNN.TextDetectionModelDB)
       assert function_exported?(Evision.DNN.TextDetectionModelDB, :textDetectionModelDB, 1)
@@ -155,6 +164,7 @@ defmodule Evision.BindingFixes.Test do
   end
 
   describe "UMat NIF conversion" do
+    @tag :stitching
     test "Detail.ImageFeatures.set_descriptors accepts both UMat getter output and Evision.Mat" do
       feat = Evision.Detail.ImageFeatures.imageFeatures()
       assert is_struct(feat, Evision.Detail.ImageFeatures)
@@ -185,11 +195,14 @@ defmodule Evision.BindingFixes.Test do
       assert colored.shape == {16, 16, 3}
     end
 
+    # Octree lives in ptcloud, which OpenCV builds only with video.
+    @tag :video
     test "Octree.createWithDepth numeric size overload is not shadowed by pointCloud Mat" do
       octree = Evision.Octree.createWithDepth(4, 10.0)
       assert is_struct(octree, Evision.Octree)
     end
 
+    @tag :dnn
     test "DNN.DictValue integer overload stays distinct from double overload" do
       dv_int = Evision.DNN.DictValue.dictValue(42)
       assert Evision.DNN.DictValue.isInt(dv_int)
