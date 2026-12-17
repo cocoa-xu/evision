@@ -334,7 +334,7 @@ class FuncInfo(object):
                         code_cvt_list.append("convert_to_char(env, %s, %s_buf, %s)" % (erl_term, a.name, a.crepr(defval)))
                     elif a.tp == 'FileStorage':
                         code_cvt_list.append("evision_to_safe(env, %s, ptr_%s, %s)" % (erl_term, a.name, a.crepr(defval)))
-                    elif underscore_type in all_classes and all_classes[underscore_type].issimple is False:
+                    elif underscore_type in all_classes and all_classes[underscore_type].issimple is False and not all_classes[underscore_type].ismap:
                         code_cvt_list.append("evision_to_safe(env, %s, ptr_%s, %s)" % (erl_term, a.name, a.crepr(defval)))
                     else:
                         # resize writes a separate destination, including when
@@ -358,7 +358,7 @@ class FuncInfo(object):
                     elif arg_type_info.atype == "aruco_DetectorParameters":
                         code_decl += "    aruco::DetectorParameters %s=%s;\n" % (a.name, defval)
                     else:
-                        if arg_type_info.atype == "FileStorage" or (underscore_type in all_classes and all_classes[underscore_type].issimple is False):
+                        if arg_type_info.atype == "FileStorage" or (underscore_type in all_classes and all_classes[underscore_type].issimple is False and not all_classes[underscore_type].ismap):
                             code_decl += "    Ptr<%s> ptr_%s;\n" % (arg_type_info.atype, a.name,)
                             code_from_ptr += "    %s %s; if (ptr_%s.get()) { %s = *ptr_%s.get(); } else { %s = %s; }\n    " % (arg_type_info.atype, a.name, a.name, a.name, a.name, a.name, defval)
                         else:
@@ -367,7 +367,7 @@ class FuncInfo(object):
                     if a.name == "nodeName":
                         code_decl += "    %s %s = String();\n" % (arg_type_info.atype, a.name)
                     else:
-                        if arg_type_info.atype == "FileStorage" or (underscore_type in all_classes and all_classes[underscore_type].issimple is False):
+                        if arg_type_info.atype == "FileStorage" or (underscore_type in all_classes and all_classes[underscore_type].issimple is False and not all_classes[underscore_type].ismap):
                             code_decl += "    Ptr<%s> ptr_%s;\n" % (arg_type_info.atype, a.name)
                             code_from_ptr += "    %s %s; if (ptr_%s.get()) { %s = *ptr_%s.get(); }\n    " % (arg_type_info.atype, a.name, a.name, a.name, a.name)
                         elif arg_type_info.atype == "QRCodeDetectorAruco_Params":
