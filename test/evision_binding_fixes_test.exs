@@ -217,6 +217,25 @@ defmodule Evision.BindingFixes.Test do
       assert yaml =~ "a_str: hello"
       assert yaml =~ "a_mat: !!opencv-matrix"
     end
+
+    test "FileStorage.write stores true as a bool in JSON, not as the string \"true\"" do
+      write_flags = Bitwise.bor(Evision.Constant.cv_WRITE(), Evision.Constant.cv_MEMORY())
+      fs = Evision.FileStorage.fileStorage("test.json", write_flags)
+      fs = Evision.FileStorage.write(fs, "a_bool", true)
+      json = Evision.FileStorage.releaseAndGetString(fs)
+
+      assert json =~ ~r/"a_bool":\s*1\b/
+      refute json =~ ~s("true")
+    end
+
+    test "FileStorage.write keeps an atom other than true or false as a string" do
+      write_flags = Bitwise.bor(Evision.Constant.cv_WRITE(), Evision.Constant.cv_MEMORY())
+      fs = Evision.FileStorage.fileStorage("test.json", write_flags)
+      fs = Evision.FileStorage.write(self: fs, name: "an_atom", val: :fast)
+      json = Evision.FileStorage.releaseAndGetString(fs)
+
+      assert json =~ ~r/"an_atom":\s*"fast"/
+    end
   end
 
   describe "snake_case namespace functions" do

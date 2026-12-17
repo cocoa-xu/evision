@@ -22,6 +22,10 @@ def _cpp_arg_specificity(argtype: str) -> int:
     # so numeric overloads must be tried before bool.
     if argtype == "bool":
         return 3
+    # evision_to(env, term, String&) accepts atoms as well as binaries, so bool
+    # must be tried before it or `true` arrives as the string "true".
+    if argtype in ("String", "cv::String", "string", "std::string", "c_string"):
+        return 2
     if argtype in ("Scalar", "cv::Scalar"):
         return 2
     if argtype in ("Mat", "InputArray", "InputOutputArray"):

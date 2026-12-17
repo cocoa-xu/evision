@@ -9,7 +9,7 @@ import module_generator as MG
 from config.struct_types import STRUCT_TYPES
 from helper import get_module_func_name, map_argtype_to_type
 from ir.classes import ClassInfo
-from ir.functions import FuncInfo
+from ir.functions import FuncInfo, _cpp_arg_specificity
 from ir.props import ClassProp
 from ir.inheritance import flatten_methods
 from pipeline import Pipeline
@@ -366,7 +366,11 @@ class TestOverloadGuardSpecificity:
             for line in cpp.splitlines()
             if line.strip().endswith(" val;") or " val=" in line
         ]
-        assert val_types.index("int") < val_types.index("int64_t") < val_types.index("double") < val_types.index("bool") < val_types.index("Mat")
+        assert val_types.index("int") < val_types.index("int64_t") < val_types.index("double") < val_types.index("bool") < val_types.index("String") < val_types.index("Mat")
+
+    def test_cpp_overload_tries_bool_before_string_types(self):
+        for tp in ("String", "cv::String", "string", "std::string", "c_string"):
+            assert _cpp_arg_specificity("bool") > _cpp_arg_specificity(tp)
 
     def test_cpp_overload_orders_mat_before_umat(self):
         for order in (("UMat", "Mat"), ("Mat", "UMat")):
