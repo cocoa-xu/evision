@@ -944,7 +944,15 @@ class CppHeaderParser(object):
                     return stmt_type, "", False, ["enum " + self.get_dotted_name("<unnamed>"), "", [], [const_decl], None, ""]
 
         paren_pos = stmt.find("(")
-        if paren_pos >= 0:
+        eq_pos = stmt.find("=")
+        is_prop_with_init = (
+            (context == "struct" or context == "class")
+            and end_token == ";"
+            and "CV_PROP" in stmt
+            and eq_pos >= 0
+            and (paren_pos < 0 or eq_pos < paren_pos)
+        )
+        if paren_pos >= 0 and not is_prop_with_init:
             # assume it's function or method declaration,
             # since we filtered off the other places where '(' can normally occur:
             #   - code blocks
@@ -962,12 +970,27 @@ class CppHeaderParser(object):
                 if "CV_PROP_RW" in stmt:
                     var_modlist.append("/RW")
                 stmt = self.batch_replace(stmt, [("CV_PROP_RW", ""), ("CV_PROP", "")]).strip()
-                var_list = stmt.split(",")
-                var_type, var_name1, modlist, argno = self.parse_arg(var_list[0], -1)
+                var_list = []
+                depth = 0
+                start = 0
+                for idx, ch in enumerate(stmt):
+                    if ch in "([<{":
+                        depth += 1
+                    elif ch in ")]>}":
+                        depth = max(0, depth - 1)
+                    elif ch == "," and depth == 0:
+                        var_list.append(stmt[start:idx])
+                        start = idx + 1
+                var_list.append(stmt[start:])
+
+                first_parts = var_list[0].split("=", 1)
+                var_type, var_name1, modlist, argno = self.parse_arg(first_parts[0], -1)
+                if len(first_parts) == 2:
+                    var_name1 = var_name1 + "=" + first_parts[1]
                 var_list = [var_name1] + [i.strip() for i in var_list[1:]]
 
                 for v in var_list:
-                    prop_definition = v.split('=')
+                    prop_definition = v.split('=', 1)
                     prop_name = prop_definition[0].strip()
                     if len(prop_definition) == 1:
                         # default value is not provided

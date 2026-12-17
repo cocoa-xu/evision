@@ -97,7 +97,19 @@ class ClassInfo(object):
 
     def gen_map_code(self, codegen):
         all_classes = codegen.classes
-        code = "static bool evision_to(ErlNifEnv *env, ERL_NIF_TERM src, %s& dst, const ArgInfo& info)\n{\n    ERL_NIF_TERM tmp;\n    bool ok;\n" % (self.cname)
+        code = (
+            "template<> bool evision_to(ErlNifEnv *env, ERL_NIF_TERM src, %s& dst, const ArgInfo& info)\n"
+            "{\n"
+            "    if (evision::nif::check_nil(env, src)) {\n"
+            "        if (info.outputarg) return true;\n"
+            "        return info.has_default;\n"
+            "    }\n"
+            "    if (!enif_is_map(env, src)) {\n"
+            "        return false;\n"
+            "    }\n"
+            "    ERL_NIF_TERM tmp;\n"
+            "    bool ok;\n"
+        ) % (self.cname)
         code += "".join([ET.gen_template_set_prop_from_map.substitute(propname=p.name,proptype=p.tp) for p in self.props])
         if self.base:
             code += "\n    return evision_to_safe(env, src, (%s&)dst, info); // gen_template_set_prop_from_map!\n}\n" % all_classes[self.base].cname

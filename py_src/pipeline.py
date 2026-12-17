@@ -864,7 +864,7 @@ class Pipeline(object):
                 # A map type is only a converter.
                 self.code_converters.write(banner)
                 self.code_converters.write(class_code)
-                self.code_converters.write(ET.gen_template_map_type_cvt.substitute(name=classinfo.name, cname=classinfo.cname))
+                self.code_converters.write("\n")
             else:
                 self.add_module_code(classinfo.module, banner + class_code)
                 mappable_code = "\n".join([
