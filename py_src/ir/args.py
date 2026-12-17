@@ -85,7 +85,7 @@ class ArgInfo(object):
                            "vector_GpuMat", "vector_cuda_GpuMat",
                            "UMat", "vector_UMat"] # or self.tp.startswith("vector")
 
-    def crepr(self, overwrite_defval=None, borrowed=False):
+    def crepr(self, overwrite_defval=None, borrowed=False, binary_buf=False):
         # has_default = 0
         # if (defval is not None and len(defval) > 0) or self.defval == self.tp + "()":
         #     has_default = 1
@@ -102,4 +102,6 @@ class ArgInfo(object):
         arg += 0x20 if not self.outputarg else 0x0
         # Only explicitly audited calls may borrow binary-backed inputs.
         arg += 0x40 if borrowed and not self.outputarg else 0x0
+        # Encoded byte buffers (e.g. cv::imdecode*) may be passed as a raw BEAM binary.
+        arg += 0x80 if binary_buf and not self.outputarg else 0x0
         return "ArgInfo(\"%s\", %d)" % (self.name, arg)

@@ -6,6 +6,12 @@ from typing import Optional
 
 from helper import *
 
+_BINARY_BUF_DECLS = frozenset((
+    'cv.imdecodeanimation',
+    'cv.imdecodeWithMetadata',
+    'cv.imdecodemulti',
+))
+
 
 def when_guard_erlang(func_guard_data: list):
     when_guard = ' '
@@ -102,6 +108,8 @@ def map_argtype_in_spec_erlang(classname: str, argtype: str, is_in: bool, decl: 
     elif argtype == 'Range':
         return '{integer(), integer()} | all'
     elif is_in and argtype in ['Mat', 'UMat', 'cv::Mat', 'cv::UMat']:
+        if decl and decl[0] in _BINARY_BUF_DECLS:
+            return 'binary() | #evision_mat{}'
         return '#evision_mat{}'
     elif argtype == 'QRCodeDetectorAruco_Params':
         return '#evision_qrcodedetectoraruco_params{}'
@@ -219,6 +227,8 @@ def map_argtype_to_guard_erlang(argname, argtype, classname: Optional[str] = Non
             return f'(is_list({argname}) orelse (is_tuple({argname}) andalso (element(1, {argname}) == {struct_name})))'
         if struct_name in ("evision_feature2d", "evision_descriptormatcher"):
             return ''
+        if struct_name == 'evision_mat' and decl and decl[0] in _BINARY_BUF_DECLS:
+            return f'(is_binary({argname}) orelse (is_tuple({argname}) andalso (element(1, {argname}) == {struct_name})))'
         return f'(is_tuple({argname}) and (element(1, {argname}) == {struct_name}))'
     elif is_ref_or_struct(argtype):
         return f'is_reference({argname})'
