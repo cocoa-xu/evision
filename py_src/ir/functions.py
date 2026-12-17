@@ -9,6 +9,45 @@ from helper import *
 from emit.erlang.helpers import map_uppercase_to_erlang_name
 
 
+def _cpp_arg_specificity(argtype: str) -> int:
+    """Rank C++ NIF argument types from narrowest to widest so overload
+    dispatch tries exact scalar types before broader converters like bool or Mat."""
+    if argtype in ("int", "uchar", "uint8_t", "int8_t", "int16_t", "uint16_t", "int32_t", "uint32_t", "unsigned"):
+        return 6
+    if argtype in ("int64_t", "int64", "uint64_t", "size_t", "long long"):
+        return 5
+    if argtype in ("float", "double"):
+        return 4
+    # evision_to(env, term, bool&) accepts numbers as well as true/false atoms,
+    # so numeric overloads must be tried before bool.
+    if argtype == "bool":
+        return 3
+    # evision_to(env, term, String&) accepts atoms as well as binaries, so bool
+    # must be tried before it or `true` arrives as the string "true".
+    if argtype in ("String", "cv::String", "string", "std::string", "c_string"):
+        return 2
+    if argtype in ("Scalar", "cv::Scalar"):
+        return 2
+    # evision_to(env, term, dnn::DictValue&) (and its LayerId typedef) accepts
+    # ints, doubles, and strings, so narrower overloads like getLayer(int) and
+    # getLayer(String) must be tried before it.
+    if argtype in ("LayerId", "DictValue", "dnn::DictValue", "cv::dnn::DictValue"):
+        return 1
+    if argtype in ("Mat", "InputArray", "InputOutputArray"):
+        return 1
+    if "UMat" in argtype:
+        return 0
+    return 7
+
+
+def _cpp_variant_specificity(variant) -> int:
+    return sum(
+        _cpp_arg_specificity(a.tp)
+        for a in variant.args
+        if a.py_inputarg and len(a.defval) == 0
+    )
+
+
 class FuncInfo(object):
     def __init__(self, classname, name, cname, isconstructor, namespace, is_static):
         self.classname = classname
@@ -17,16 +56,19 @@ class FuncInfo(object):
         self.isconstructor = isconstructor
         self.namespace = namespace
         self.is_static = is_static
+        self.is_static_mirror = False
         self.variants = []
 
     def __copy__(self):
         copy_info = FuncInfo(self.classname, self.name, self.cname, self.isconstructor, self.namespace, self.is_static)
+        copy_info.is_static_mirror = self.is_static_mirror
         copy_info.variants = self.variants
         return copy_info
 
     def __deepcopy__(self):
         import copy
         copy_info = FuncInfo(self.classname, self.name, self.cname, self.isconstructor, self.namespace, self.is_static)
+        copy_info.is_static_mirror = self.is_static_mirror
         copy_info.variants = copy.deepcopy(self.variants)
         return copy_info
 
@@ -186,13 +228,13 @@ class FuncInfo(object):
                     umat_ones[count] = []
                 umat_ones[count].append((v, output_count))
 
-        # sort by number of output variables desc
+        # sort by number of output variables desc, then C++ argument specificity desc
         input_variants = list(reversed(sorted(list(counts))))
         for c in input_variants:
             if none_umat.get(c, None) is not None:
-                none_umat[c] = sorted(none_umat[c], key=lambda item: -item[1])
+                none_umat[c] = sorted(none_umat[c], key=lambda item: (-item[1], -_cpp_variant_specificity(item[0])))
             if umat_ones.get(c, None) is not None:
-                umat_ones[c] = sorted(umat_ones[c], key=lambda item: -item[1])
+                umat_ones[c] = sorted(umat_ones[c], key=lambda item: (-item[1], -_cpp_variant_specificity(item[0])))
 
         sorted_variants = []
         for c in input_variants:
@@ -377,16 +419,22 @@ class FuncInfo(object):
                         code_decl += "    " + v.rettype + " retval;\n"
                         code_fcall += "retval = "
                 if not v.isphantom and ismethod and not self.is_static:
-                    if self.classname and ("Matcher" in v.classname or "Algorithm" in v.classname) and '/PV' not in v.decl[2]:
+                    if v.from_base and v.base_classname in all_classes:
+                        # Look the name up in the defining base class, which finds
+                        # overloads the subclass hides while still dispatching
+                        # virtual overrides dynamically.
+                        base_cname = all_classes[v.base_classname].cname
+                        raw_self = "_self_" if selfinfo.issimple else "_self_.get()"
+                        code_fcall += f"static_cast<{base_cname}*>({raw_self})->{self.cname}"
+                    elif self.classname and ("Matcher" in v.classname or "Algorithm" in v.classname) and '/PV' not in v.decl[2]:
                         cls = v.classname
                         if self.namespace.startswith('cv.'):
                             inner = self.namespace[3:]
                             prefix = f'{inner}_'
                             if v.classname.startswith(prefix):
                                 cls = f'{inner}::' + v.classname[len(prefix):]
-                        # Look the name up in the base class, which finds overloads the subclass
-                        # hides, but don't write `_self_->Base::f()`: that skips the override.
-                        code_fcall += f"static_cast<{cls}*>(_self_.get())->{self.cname}"
+                        raw_self = "_self_" if selfinfo.issimple else "_self_.get()"
+                        code_fcall += f"static_cast<{cls}*>({raw_self})->{self.cname}"
                     else:
                         code_fcall += "_self_->" + self.cname
                 else:

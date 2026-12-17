@@ -169,6 +169,7 @@ class Pipeline(object):
 
     def add_class(self, stype, name, decl):
         classinfo = ClassInfo(name, decl, self)
+        classinfo.stype = stype
         classinfo.module = self.current_module
         classinfo.decl_idx = self.class_idx
         self.class_idx += 1
@@ -368,10 +369,12 @@ class Pipeline(object):
             g_wname = "_".join(w_classes+[name])
             func_map = self.namespaces.setdefault(namespace_str, Namespace()).funcs
             func = func_map.setdefault(g_name, FuncInfo("", g_name, cname, isconstructor, namespace_str, False))
+            func.is_static_mirror = True
             func.module = getattr(func, 'module', None) or self.current_module
             func.add_variant(decl, isphantom)
             if g_wname != g_name:  # TODO OpenCV 5.0
                 wfunc = func_map.setdefault(g_wname, FuncInfo("", g_wname, cname, isconstructor, namespace_str, False))
+                wfunc.is_static_mirror = True
                 wfunc.module = getattr(wfunc, 'module', None) or self.current_module
                 wfunc.add_variant(decl, isphantom)
         else:
@@ -388,6 +391,33 @@ class Pipeline(object):
 
         if classname and isconstructor:
             self.classes[classname].constructor = func
+
+    def _synthesize_default_constructors(self):
+        # OpenCV Python exposes default construction automatically for simple
+        # value structs via PyType_GenericNew, so upstream headers often omit
+        # CV_WRAP on default constructors (e.g. TriangleRasterizeSettings,
+        # MSTEdge, MatShape, detail::CameraParams). Synthesize a zero-arg
+        # constructor for concrete CV_EXPORTS_W_SIMPLE structs that have
+        # wrapped members but no explicit constructor or static factory.
+        base_classes = {ci.base for ci in self.classes.values() if ci.base}
+        for name, classinfo in sorted(self.classes.items()):
+            if not classinfo.issimple or classinfo.ismap:
+                continue
+            if getattr(classinfo, "stype", "class") != "struct":
+                continue
+            if classinfo.constructor is not None:
+                continue
+            if any(m.is_static for m in classinfo.methods.values()):
+                continue
+            if not classinfo.props and not classinfo.methods:
+                continue
+            if name in base_classes:
+                continue
+            prev_module = self.current_module
+            self.current_module = getattr(classinfo, "module", None)
+            decl_name = f"{classinfo.full_original_name}.{classinfo.original_name}"
+            self.add_func([decl_name, "", [], [], None, ""])
+            self.current_module = prev_module
 
     def handle_custom_file(self, module_text):
         check_defs = None
@@ -538,11 +568,9 @@ class Pipeline(object):
         elif module_name == 'ximgproc_segmentation_GraphSegmentation':
             elixir_module_name = "XImgProc.GraphSegmentation"
             inner_ns = ["Segmentation"]
-        elif module_name == 'ximgproc_segmentation_SelectiveSearchSegmentationStrategy':
-            elixir_module_name = "XImgProc.SelectiveSearchSegmentationStrategy"
-            inner_ns = ["Segmentation"]
-        elif module_name == 'ximgproc_segmentation_SelectiveSearchSegmentationStrategyMultiple':
-            elixir_module_name = "XImgProc.SelectiveSearchSegmentationStrategyMultiple"
+        elif module_name.startswith('ximgproc_segmentation_SelectiveSearchSegmentationStrategy'):
+            suffix = module_name[len('ximgproc_segmentation_'):]
+            elixir_module_name = f"XImgProc.{suffix}"
             inner_ns = ["Segmentation"]
         elif module_name == 'phase_unwrapping_HistogramPhaseUnwrapping':
             elixir_module_name = "PhaseUnwrapping.HistogramPhaseUnwrapping"
@@ -811,6 +839,8 @@ class Pipeline(object):
             return res
         for name, classinfo in self.classes.items():
             process_isalgorithm(classinfo)
+
+        self._synthesize_default_constructors()
 
         # step 2: generate code for the classes and their methods
         classlist = list(self.classes.items())

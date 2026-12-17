@@ -19,6 +19,28 @@ else:
 unique_signatures = {}
 nif_declared = {}
 
+# Namespace functions with an underscore in their name are skipped unless they
+# start with one of these prefixes.
+snake_case_ns_func_prefixes = ('bitwise_',)
+
+
+def _guard_specificity(guard: str) -> int:
+    """Rank a single positional argument guard from broadest (0) to narrowest (5).
+
+    Clauses of the same arity are ordered by descending specificity so narrower
+    guards (e.g. is_integer, is_number) always precede wider union guards
+    (e.g. Scalar or the InputArray compound Mat/number/tuple guard).
+    """
+    if not guard:
+        return 0
+    if 'Evision.Mat)' in guard and 'is_number(' in guard and 'is_tuple(' in guard:
+        return 2
+    if ('is_number(' in guard and 'is_tuple(' in guard) or ('Evision.Mat)' in guard and 'Nx.Tensor)' in guard):
+        return 3
+    if guard.startswith('is_number(') or ('is_tuple(' in guard and ' or ' in guard):
+        return 4
+    return 5
+
 
 def _guard_subsumes(prior, current):
     # Whether a clause guarded by `prior` makes a later clause guarded by `current`
@@ -134,6 +156,16 @@ class ModuleGenerator(object):
         }
         self._current_js_entry = None
 
+        # Constructor names from before the case-insensitive namespace prefix
+        # strip, kept as deprecated aliases of the shorter names.
+        # key: kind ('elixir' | 'erlang')
+        # value: dict mapping (legacy_name, arity) to the new function name
+        self.legacy_names = {
+            "elixir": {},
+            "erlang": {},
+        }
+        self._current_legacy_name = None
+
     def set_doc_groups(self, func_to_group, group_titles):
         self.doc_func_groups = func_to_group or {}
         self.doc_group_titles = group_titles or {}
@@ -147,7 +179,25 @@ class ModuleGenerator(object):
         return self.nif_declaration[kind].getvalue()
 
     def get_erlang_attributes(self):
-        return evision_js_attr.erlang_attribute_block(self.js_attrs.get('erlang', {}))
+        return evision_js_attr.erlang_attribute_block(self.js_attrs.get('erlang', {})) + self._erlang_deprecated_block()
+
+    def _legacy_aliases(self, kind: str):
+        functions = self.function.get(kind, {})
+        return sorted(
+            (key, function_name)
+            for key, function_name in self.legacy_names.get(kind, {}).items()
+            if key[1] not in functions.get(key[0], {})
+        )
+
+    def _erlang_deprecated_block(self):
+        aliases = self._legacy_aliases('erlang')
+        if not aliases:
+            return ''
+        entries = ', '.join(
+            f'{{{legacy_name}, {arity}, "use {function_name}/{arity} instead"}}'
+            for (legacy_name, arity), function_name in aliases
+        )
+        return f'-deprecated([{entries}]).\n\n'
 
     def get_generated_code(self, kind: str):
         if self.module.get(kind, None) is None:
@@ -206,6 +256,12 @@ class ModuleGenerator(object):
                 functions = sorted(functions, key=lambda x: -x[0])
                 for _, function_code in functions:
                     self.write_elixir(function_code)
+        for (legacy_name, arity), function_name in self._legacy_aliases('elixir'):
+            args = ', '.join(f'arg{i}' for i in range(1, arity + 1))
+            self.write_elixir(
+                f'\n  @doc false\n  @deprecated "Use {function_name}/{arity} instead"\n'
+                f'  def {legacy_name}({args}), do: {function_name}({args})\n'
+            )
         self.write_elixir("end\n")
 
     def end_erlang(self):
@@ -244,6 +300,9 @@ class ModuleGenerator(object):
                     for _, function_code in functions[:-1]:
                         self.write_erlang(function_code[:-3] + ';\n')
                     self.write_erlang(functions[-1][1])
+        for (legacy_name, arity), function_name in self._legacy_aliases('erlang'):
+            args = ', '.join(f'Arg{i}' for i in range(1, arity + 1))
+            self.write_erlang(f'{legacy_name}({args}) ->\n  {function_name}({args}).\n\n')
         self.erlang_ended = True
 
     def gen_constructor(self, full_qualified_name: str, constructor: str, func: FuncInfo, namespace_list: list):
@@ -322,10 +381,11 @@ class ModuleGenerator(object):
             self._gen_property_impl(class_name, property_name, func_arity, generating_type, property_templates)
 
     def _gen_property_impl(self, class_name: str, property_name: str, func_arity: int, generating_type: str, property_templates: dict):
-        # Properties are not part of opencv.js; clear any entry leaked in from
-        # an enclosing `_process_function` call so `add_function` does not
-        # mistakenly tag the getter/setter.
+        # Properties are not part of opencv.js and have no legacy names; clear
+        # any state leaked in from an enclosing `_process_function` call so
+        # `add_function` does not mistakenly tag the getter/setter.
         self._current_js_entry = None
+        self._current_legacy_name = None
 
         # function name in the `evision_{self.module_name}.ex` file
         func_name = f"{generating_type}_{property_name}"
@@ -404,6 +464,8 @@ class ModuleGenerator(object):
         #   entry: list
         #     entry: guard
         func_guards = {}
+        norm_guards = {}
+        active_variants = []
         for i in range(len(func.variants)):
             func_variant = func.variants[i]
             if 'detectTextRectangles' in func.name:
@@ -413,10 +475,13 @@ class ModuleGenerator(object):
                 if len(func_variant.py_outlist) == 1:
                     continue
 
+            active_variants.append(func_variant)
             for kind in function_templates:
                 if func_guards.get(kind, None) is None:
                     func_guards[kind] = []
+                    norm_guards[kind] = []
                 func_guards[kind].append(func_variant.function_guard(kind))
+                norm_guards[kind].append(func_variant.normalized_guard(kind))
             sign_added = False
             if "readNet" in func_name:
                 if len(func_variant.py_arglist) > 0:
@@ -429,9 +494,20 @@ class ModuleGenerator(object):
 
         # ======== step 4.2 prepare for generating binding code for each kind ========
         for kind in function_templates:
-            # get a sorted list based on the number of guards in descending order
-            # i.e., function variant that has the most number of constraints will be the first element in the list
-            func_guards_len_desc = list(reversed(argsort([len(g) for g in func_guards[kind]])))
+            # Order variants by guard count desc, then guard specificity desc so
+            # narrower guards (is_integer, is_number) run before wider union
+            # guards (is_number, Scalar, InputArray), then opts-capable variants
+            # before non-opts ones with identical guards.
+            func_guards_len_desc = sorted(
+                range(len(active_variants)),
+                key=lambda idx: (
+                    len(func_guards[kind][idx]),
+                    sum(_guard_specificity(g) for g in norm_guards[kind][idx]),
+                    int(active_variants[idx].has_opts),
+                    idx,
+                ),
+                reverse=True,
+            )
             more_than_one_variant = len(func_guards_len_desc) > 1
             named_args_generated = False
             # (normalized_guard, has_opts) of the variants already emitted for each
@@ -444,11 +520,13 @@ class ModuleGenerator(object):
             for i in func_guards_len_desc:
                 # generated binding code will be written to this variable
                 function_code = StringIO()
+                self._current_legacy_name = None
 
                 # gather some basic information of current function variant
-                func_variant = func.variants[i]
+                func_variant = active_variants[i]
                 function_sign = erl_signatures[i]
                 func_guard = func_guards[kind][i]
+                func_guard_spec_score = sum(_guard_specificity(g) for g in norm_guards[kind][i])
                 is_instance_method = is_ns == False and func.classname and not func.is_static and not is_constructor
                 func_args, func_args_with_opts = func_variant.func_args(kind, instance_method=is_instance_method)
 
@@ -474,6 +552,8 @@ class ModuleGenerator(object):
                     return
 
                 if is_ns:
+                    if func.isconstructor or getattr(func, 'is_static_mirror', False):
+                        return
                     # we intentionally ignore some functions
                     rejected, module_func_name = self._reject_ns_func(full_qualified_name, func.name, module_func_name)
                     if rejected:
@@ -481,7 +561,7 @@ class ModuleGenerator(object):
 
                     if module_func_name.startswith(full_qualified_name+'_'):
                         module_func_name = module_func_name[len(full_qualified_name)+1:]
-                    if '_' in module_func_name:
+                    if '_' in module_func_name and not module_func_name.startswith(snake_case_ns_func_prefixes):
                         return
                 else:
                     module_func_name = name
@@ -490,10 +570,14 @@ class ModuleGenerator(object):
                 if rejected:
                     return
 
-                if '_' in module_func_name and len(namespace_list) > 1:
+                legacy_func_name = None
+                if '_' in module_func_name and namespace_list is not None and len(namespace_list) > 1:
                     prefix = '_'.join([map_argname('elixir', ns) for ns in namespace_list[:-1]])
                     prefix += '_'
                     if module_func_name.startswith(prefix):
+                        module_func_name = module_func_name[len(prefix):]
+                    elif is_constructor and module_func_name.lower().startswith(prefix.lower()):
+                        legacy_func_name = module_func_name
                         module_func_name = module_func_name[len(prefix):]
 
                 if len(module_func_name) > 0 and not ('a' <= module_func_name[0] <= 'z'):
@@ -502,6 +586,12 @@ class ModuleGenerator(object):
                         module_func_name = 'textDetectionModelDB'
                     elif module_func_name == 'textDetectionModel_EAST':
                         module_func_name = 'textDetectionModelEAST'
+
+                if legacy_func_name is not None:
+                    legacy_func_name = legacy_func_name[:1].lower() + legacy_func_name[1:]
+                    # QRCodeEncoder.Params already publishes its constructor as params/0.
+                    if legacy_func_name not in (module_func_name, 'qrcodeencoder_params'):
+                        self._current_legacy_name = legacy_func_name
 
                 if func_name.startswith(evision_nif_prefix() + "dnn") and module_func_name == "forward":
                     function_sign = evision_nif_prefix() + "dnn_forward"
@@ -513,9 +603,6 @@ class ModuleGenerator(object):
                         argname, _, argtype = func_variant.py_arglist[0]
                         if 'buffer' in argname and argtype == 'vector_uchar':
                             module_func_name += 'Buffer'
-
-                if "qrcodeencoder_params" == module_func_name:
-                    module_func_name = 'params'
 
                 global unique_signatures
                 usign = ''
@@ -690,7 +777,7 @@ class ModuleGenerator(object):
                             raise RuntimeError(f"unknown kind `{kind}`")
 
                         self.add_function(kind, module_func_name, func_arity,
-                            guards_count=3 + len(func_guard),
+                            guards_count=(3 + len(func_guard)) * 1000 + func_guard_spec_score,
                             generated_code=function_code.getvalue()
                         )
                         # "empty" buffer in function_code
@@ -749,7 +836,7 @@ class ModuleGenerator(object):
                             named_args_code.write('    |> to_struct()\n'
                                  '  end\n')
                             self.add_function(kind, module_func_name, 1,
-                                guards_count=99,
+                                guards_count=99_000,
                                 generated_code=named_args_code.getvalue()
                             )
                         elif kind == 'erlang':
@@ -763,10 +850,10 @@ class ModuleGenerator(object):
                                     f'  Ret = evision_nif:{nif_name}(NamedArgs_),\n')
                             named_args_code.write("  to_struct(Ret).\n\n")
                             self.add_function(kind, module_func_name, 1,
-                                guards_count=99,
+                                guards_count=99_000,
                                 generated_code=named_args_code.getvalue()
                             )
-                    self.add_function(kind, module_func_name, func_arity, guards_count=len(func_guard), generated_code=function_code.getvalue())
+                    self.add_function(kind, module_func_name, func_arity, guards_count=len(func_guard) * 1000 + func_guard_spec_score, generated_code=function_code.getvalue())
 
     def _reject_ns_func(self, full_qualified_name: str, class_name: str, func_name: str):
         if func_name != f'{evision_nif_prefix()}{class_name}':
@@ -899,6 +986,9 @@ class ModuleGenerator(object):
         if function_arity not in function_dict[function_name]:
             function_dict[function_name][function_arity] = []
         function_dict[function_name][function_arity].append((guards_count, generated_code))
+
+        if self._current_legacy_name is not None:
+            self.legacy_names.setdefault(kind, {})[(self._current_legacy_name, function_arity)] = function_name
 
         if self._current_js_entry is not None:
             kind_attrs = self.js_attrs.setdefault(kind, {})

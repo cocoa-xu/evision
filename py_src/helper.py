@@ -220,6 +220,7 @@ def get_module_func_name(module_func_name: str, is_ns: bool, full_qualified_name
                 'ECCEnabled': 'eccEnabled',
                 'BOWKMeansTrainer': 'bowKMeansTrainer',
                 'BOWImgDescriptorExtractor': 'bowImgDescriptorExtractor',
+                'MSTEdge': 'mstEdge',
                 'UMat': 'uMat',
                 'NMSBoxes': 'nmsBoxes',
                 'NMSBoxesBatched': 'nmsBoxesBatched',
@@ -272,7 +273,7 @@ def map_argtype_to_type(argtype: str, classname: Optional[str] = None):
     if is_int_type(argtype) or is_enum_type(argtype, classname, decl=None):
         return 'i'
     elif argtype == 'bool':
-        return 'b'
+        return 'B'
     elif argtype == 'double':
         return 'd'
     elif argtype == 'float':

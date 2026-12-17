@@ -856,7 +856,7 @@ bool evision_to(ErlNifEnv *env, ERL_NIF_TERM obj, bool& value, const ArgInfo& in
     if (enif_is_atom(env, obj))
     {
         std::string boolean_val;
-        if (evision::nif::get_atom(env, obj, boolean_val)) {
+        if (evision::nif::get_atom(env, obj, boolean_val) && (boolean_val == "true" || boolean_val == "false")) {
             value = (boolean_val == "true");
             return true;
         }
