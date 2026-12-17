@@ -599,6 +599,14 @@ static ERL_NIF_TERM evision_cv_mat_at(ErlNifEnv *env, int argc, const ERL_NIF_TE
                     f64 = cv::fp8_t::decodeLUT()[_do_cast_type<uint8_t, uint8_t>(value)]; type = 1;
                     break;
                 }
+                case CV_8F_E4M3FNUZ: {
+                    f64 = cv::fp8a_t::decodeLUT()[_do_cast_type<uint8_t, uint8_t>(value)]; type = 1;
+                    break;
+                }
+                case CV_Bool: {
+                    i32 = _do_cast_type<uint8_t, int>(value) != 0; type = 4;
+                    break;
+                }
                 case CV_32U: {
                     i64 = _do_cast_type<uint32_t, int64_t>(value); type = 2;
                     break;
@@ -622,6 +630,8 @@ static ERL_NIF_TERM evision_cv_mat_at(ErlNifEnv *env, int argc, const ERL_NIF_TE
                 ret = enif_make_int64(env, i64);
             } else if (type == 3) {
                 ret = enif_make_uint64(env, u64);
+            } else if (type == 4) {
+                ret = i32 ? kAtomTrue : kAtomFalse;
             } else {
                 ret = evision::nif::error(env, "unknown data type");
             }

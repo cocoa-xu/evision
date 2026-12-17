@@ -102,6 +102,8 @@ on_load(ErlNifEnv* env, void**, ERL_NIF_TERM)
     kAtomBF = evision::nif::atom(env, "bf");
     kAtomBF16 = evision::nif::atom(env, "bf16");
     kAtomF8E4M3FN = evision::nif::atom(env, "f8_e4m3fn");
+    kAtomF8E4M3FNUZ = evision::nif::atom(env, "f8_e4m3fnuz");
+    kAtomBool = evision::nif::atom(env, "bool");
     kAtomF32 = evision::nif::atom(env, "f32");
     kAtomF64 = evision::nif::atom(env, "f64");
     kAtomUser = evision::nif::atom(env, "user");
