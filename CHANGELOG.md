@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v1.2.0 (2026-12-19)
+
+Changes below are relative to v1.2.0-rc.2. See the v1.2.0-rc.0, v1.2.0-rc.1,
+and v1.2.0-rc.2 entries for the changes since v1.1.1.
 
 ### Compatibility
 
@@ -9,6 +12,13 @@
   `:extra_applications`, and the application's releases include `:wx` only
   then. Scripts and notebooks that use `Mix.install/2` need no change
   ([#472](https://github.com/cocoa-xu/evision/pull/472)).
+
+### Added
+
+- Precompiled Windows CUDA builds now target NVIDIA Blackwell GPUs (`sm_100`,
+  `sm_120`, including RTX 50 series) and include `compute_120` PTX for
+  forward compatibility
+  ([#471](https://github.com/cocoa-xu/evision/pull/471)).
 
 ## v1.2.0-rc.2 (2026-12-18)
 
