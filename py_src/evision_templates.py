@@ -206,7 +206,12 @@ set_${property_name}(Self, Prop) ->
 # template for `Evision.enabled_modules/0`
 enabled_modules_code = Template("""
   @doc \"\"\"
-  return a list of enabled modules in this build
+  Return a map of OpenCV modules and whether each is enabled in this build.
+
+  OpenCV 5 renamed `calib3d` to `calib` and `features2d` to `features`, and
+  merged `aruco`, `barcode`, and `mcc` into `objdetect`. The old keys
+  (`:calib3d`, `:features2d`, `:aruco`, `:barcode`, and `:mcc`) are still
+  returned as deprecated aliases and will be removed in a future release.
   \"\"\"
   def enabled_modules do
     :evision_nif.enabled_modules()
