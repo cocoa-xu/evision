@@ -9,6 +9,19 @@ defmodule Evision.MatShape.Test do
     assert Evision.MatShape.empty(ms) == true
   end
 
+  test "MatShape methods accept integer lists as self and chain cleanly" do
+    assert [1, 3, 1, 4] |> Evision.MatShape.squeeze() == [3, 4]
+    assert [1, 3, 1, 4] |> Evision.MatShape.squeeze() |> Evision.MatShape.flatten() == [12]
+    assert [1, 3, 4, 4] |> Evision.MatShape.reshape([1, 48]) == [1, 48]
+    assert [3, 4] |> Evision.MatShape.unsqueeze([0]) == [1, 3, 4]
+    assert [1, 3, 4, 4] |> Evision.MatShape.clear() == []
+    assert Evision.MatShape.isScalar([]) == true
+    assert Evision.MatShape.empty([]) == false
+    assert Evision.MatShape.empty([0, 3]) == true
+    assert Evision.MatShape.empty([1, 2]) == false
+    assert {:error, _} = Evision.MatShape.empty("not a shape")
+  end
+
   @tag :dnn
   test "DNN.Net.getLayerShapes, getFLOPS, getMemoryConsumption, and setInputShape accept and return lists of integers" do
     net = Net.net()

@@ -187,6 +187,8 @@ class FuncInfo(object):
                     check_self_templ = ET.gen_template_check_self
                     if "dnn" in self.namespace and selfinfo.cname in ["cv::dnn::Net"]:
                         check_self_templ = ET.gen_template_safe_check_self
+                    elif selfinfo.cname == "cv::MatShape":
+                        check_self_templ = ET.gen_template_matshape_check_self
                     code += check_self_templ.substitute(
                         name=selfinfo.name,
                         cname=selfinfo.cname if selfinfo.issimple else "Ptr<{}>".format(selfinfo.cname),
@@ -478,8 +480,18 @@ class FuncInfo(object):
 
                 if not v.isphantom and ismethod and not self.is_static:
                     module_name = get_elixir_module_name(selfinfo.cname)
-                    code_ret = "bool success;\n" \
-                        f"            return evision_from_as_map(env, _self_, self, \"Elixir.Evision.{module_name}\", success)"
+                    if selfinfo.cname == "cv::MatShape":
+                        code_ret = (
+                            "if (_self_from_value_) {\n"
+                            "                return evision_from(env, *_self_);\n"
+                            "            } else {\n"
+                            "                bool success;\n"
+                            f"                return evision_from_as_map(env, _self_, self, \"Elixir.Evision.{module_name}\", success);\n"
+                            "            }"
+                        )
+                    else:
+                        code_ret = "bool success;\n" \
+                            f"            return evision_from_as_map(env, _self_, self, \"Elixir.Evision.{module_name}\", success)"
             elif len(v.py_outlist) == 1:
                 if self.isconstructor:
                     selftype = selfinfo.cname
