@@ -1,4 +1,4 @@
-if Code.ensure_loaded?(Evision.Wx.Server) do
+if Code.ensure_loaded?(:wx_object) and Code.ensure_loaded?(Evision.Wx.Server) do
   defmodule Evision.Wx.Test do
     use ExUnit.Case, async: false
 
