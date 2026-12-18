@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## v1.2.0-rc.2 (2026-12-18)
+
+Third release candidate for v1.2.0. Changes below are relative to
+v1.2.0-rc.1.
 
 ### Compatibility
 
