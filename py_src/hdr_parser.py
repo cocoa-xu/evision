@@ -970,18 +970,7 @@ class CppHeaderParser(object):
                 if "CV_PROP_RW" in stmt:
                     var_modlist.append("/RW")
                 stmt = self.batch_replace(stmt, [("CV_PROP_RW", ""), ("CV_PROP", "")]).strip()
-                var_list = []
-                depth = 0
-                start = 0
-                for idx, ch in enumerate(stmt):
-                    if ch in "([<{":
-                        depth += 1
-                    elif ch in ")]>}":
-                        depth = max(0, depth - 1)
-                    elif ch == "," and depth == 0:
-                        var_list.append(stmt[start:idx])
-                        start = idx + 1
-                var_list.append(stmt[start:])
+                var_list = self._split_prop_vars(stmt)
 
                 first_parts = var_list[0].split("=", 1)
                 var_type, var_name1, modlist, argno = self.parse_arg(first_parts[0], -1)
@@ -1003,6 +992,86 @@ class CppHeaderParser(object):
 
         # something unknown
         return stmt_type, "", False, None
+
+    @staticmethod
+    def _has_matching_template_close(stmt, open_idx):
+        angle_depth = 1
+        paren_depth = 0
+        i = open_idx + 1
+        n = len(stmt)
+        while i < n:
+            ch = stmt[i]
+            if ch in ('"', "'"):
+                quote = ch
+                i += 1
+                while i < n:
+                    if stmt[i] == "\\":
+                        i += 2
+                        continue
+                    if stmt[i] == quote:
+                        break
+                    i += 1
+            elif ch in "([{":
+                paren_depth += 1
+            elif ch in ")]}":
+                if paren_depth == 0:
+                    return False
+                paren_depth -= 1
+            elif paren_depth == 0:
+                if ch in ("=", ";"):
+                    return False
+                if stmt[i:i + 2] in ("<<", "<=", ">=", "->"):
+                    i += 2
+                    continue
+                if ch == "<":
+                    angle_depth += 1
+                elif ch == ">":
+                    angle_depth -= 1
+                    if angle_depth == 0:
+                        return True
+            i += 1
+        return False
+
+    @classmethod
+    def _split_prop_vars(cls, stmt):
+        var_list = []
+        paren_depth = 0
+        angle_depth = 0
+        start = 0
+        i = 0
+        n = len(stmt)
+        while i < n:
+            ch = stmt[i]
+            if ch in ('"', "'"):
+                quote = ch
+                i += 1
+                while i < n:
+                    if stmt[i] == "\\":
+                        i += 2
+                        continue
+                    if stmt[i] == quote:
+                        break
+                    i += 1
+            elif ch in "([{":
+                paren_depth += 1
+            elif ch in ")]}":
+                paren_depth = max(0, paren_depth - 1)
+            elif paren_depth == 0:
+                if stmt[i:i + 2] in ("<<", "<=", ">=", "->"):
+                    i += 2
+                    continue
+                if ch == "<":
+                    if angle_depth > 0 or cls._has_matching_template_close(stmt, i):
+                        angle_depth += 1
+                elif ch == ">":
+                    if angle_depth > 0:
+                        angle_depth -= 1
+                elif ch == "," and angle_depth == 0:
+                    var_list.append(stmt[start:i])
+                    start = i + 1
+            i += 1
+        var_list.append(stmt[start:])
+        return var_list
 
     def find_next_token(self, s, tlist, p=0):
         """

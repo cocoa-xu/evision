@@ -79,6 +79,31 @@ CV_EXPORTS_AS(filter2Dp) void filter2D(InputArray src, OutputArray dst, InputArr
         self.assertNotIn("Ptr<Filter2DParams>", fn_code)
         self.assertIn("Filter2DParams params;", fn_code)
 
+    def test_hdr_parser_splits_cv_prop_with_shifts_comparisons_and_templates(self):
+        header = """
+namespace cv {
+class CV_EXPORTS_W ShiftPropSample
+{
+public:
+    CV_PROP_RW int mask = 1 << 2, shifted = 8 >> 1;
+    CV_PROP_RW bool less = 1 < 2, more = true;
+    CV_PROP_RW Scalar color = Scalar(1, 2, 3), extra = Scalar();
+    CV_PROP_RW std::vector<std::pair<int, int>> pairs, otherPairs;
+};
+}
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            hdr_path = os.path.join(tmp, "shifts.hpp")
+            with open(hdr_path, "wt", encoding="utf-8") as f:
+                f.write(header)
+            decls = hdr_parser.CppHeaderParser().parse(hdr_path)
+            cls = [d for d in decls if d[0] == "class cv.ShiftPropSample"][0]
+            prop_names = [p[1] for p in cls[3]]
+            self.assertEqual(
+                prop_names,
+                ["mask", "shifted", "less", "more", "color", "extra", "pairs", "otherPairs"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
