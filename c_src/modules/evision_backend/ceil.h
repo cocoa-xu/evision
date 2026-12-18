@@ -19,7 +19,7 @@ static ERL_NIF_TERM evision_cv_mat_ceil(ErlNifEnv *env, int argc, const ERL_NIF_
         if (evision_to_safe(env, evision_get_kw(env, erl_terms, "img"), img, ArgInfo("img", 0))) {
             int type = img.type();
             uint8_t depth = type & CV_MAT_DEPTH_MASK;
-            if (depth == CV_16F) {
+            if (depth == CV_16F || depth == CV_16BF || depth == CV_8F_E4M3FN || depth == CV_8F_E4M3FNUZ) {
                 Mat tmp;
                 img.convertTo(tmp, CV_MAKETYPE(CV_32F, img.channels()));
                 auto ptr = tmp.ptr<float>();

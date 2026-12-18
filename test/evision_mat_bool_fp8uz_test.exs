@@ -127,4 +127,25 @@ defmodule Evision.Mat.BoolFp8uzTest do
     assert Evision.Internal.Structurise.to_compact_type({:bool, 8}) == :bool
     assert Evision.Internal.Structurise.to_compact_type({:f8_e4m3fnuz, 8}) == :f8_e4m3fnuz
   end
+
+  test "Mat.round, ceil, and floor work on bf16, f8_e4m3fn, and f8_e4m3fnuz" do
+    for type <- [:bf16, :f8_e4m3fn, :f8_e4m3fnuz] do
+      mat =
+        [1.25, 1.5, -1.25, -1.5]
+        |> Evision.Mat.literal(:f32)
+        |> Evision.Mat.as_type(type)
+
+      rounded = Evision.Mat.round(mat)
+      ceiled = Evision.Mat.ceil(mat)
+      floored = Evision.Mat.floor(mat)
+
+      assert rounded.type == mat.type
+      assert ceiled.type == mat.type
+      assert floored.type == mat.type
+
+      assert Enum.map(0..3, &Evision.Mat.at(rounded, &1)) == [1.0, 2.0, -1.0, -2.0]
+      assert Enum.map(0..3, &Evision.Mat.at(ceiled, &1)) == [2.0, 2.0, -1.0, -1.0]
+      assert Enum.map(0..3, &Evision.Mat.at(floored, &1)) == [1.0, 1.0, -2.0, -2.0]
+    end
+  end
 end

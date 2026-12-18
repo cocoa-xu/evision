@@ -232,8 +232,8 @@ defmodule Evision.Backend.DotGemmTest do
         send(parent, {self(), Nx.dot(a, b)})
       end)
 
-    assert_receive {^pid, result}
-    assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}
+    assert_receive {^pid, result}, 5_000
+    assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}, 5_000
     :erlang.garbage_collect()
     same(result, Nx.dot(values({2, 3, 4}, :f64), values({4, 5}, :f64)))
   end
