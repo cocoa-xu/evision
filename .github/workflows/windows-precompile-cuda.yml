@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release'
+        description: 'Version to release (or "dry-run" to build without uploading)'
         required: true
   push:
     tags:
@@ -170,6 +170,7 @@ jobs:
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
 
       - uses: ./.github/actions/upload-release
+        if: ${{ github.event_name == 'push' || github.event.inputs.version != 'dry-run' }}
         with:
           tag: "v${{ steps.precompile.outputs.version }}"
           files: |
