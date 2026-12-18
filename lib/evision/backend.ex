@@ -813,7 +813,7 @@ defmodule Evision.Backend do
   @impl true
   @spec ceil(Nx.Tensor.t(), Nx.Tensor.t()) :: Nx.Tensor.t()
   def ceil(out, %T{type: {:f8_e4m3fn, 8}} = tensor), do: unary_math(out, tensor, &Evision.Mat.ceil/1)
-  def ceil(%T{type: {s, _}} = out, tensor) when s == :f do
+  def ceil(%T{type: {s, _}} = out, tensor) when s in [:f, :bf] do
     Evision.Mat.ceil(from_nx(tensor))
     |> reject_error()
     |> to_nx(out)
@@ -826,7 +826,7 @@ defmodule Evision.Backend do
   @impl true
   @spec floor(Nx.Tensor.t(), Nx.Tensor.t()) :: Nx.Tensor.t()
   def floor(out, %T{type: {:f8_e4m3fn, 8}} = tensor), do: unary_math(out, tensor, &Evision.Mat.floor/1)
-  def floor(%T{type: {s, _}} = out, tensor) when s == :f do
+  def floor(%T{type: {s, _}} = out, tensor) when s in [:f, :bf] do
     Evision.Mat.floor(from_nx(tensor))
     |> reject_error()
     |> to_nx(out)
@@ -848,7 +848,7 @@ defmodule Evision.Backend do
   @impl true
   @spec round(Nx.Tensor.t(), Nx.Tensor.t()) :: Nx.Tensor.t()
   def round(out, %T{type: {:f8_e4m3fn, 8}} = tensor), do: unary_math(out, tensor, &Evision.Mat.round/1)
-  def round(%T{type: {s, _}} = out, tensor) when s == :f do
+  def round(%T{type: {s, _}} = out, tensor) when s in [:f, :bf] do
     Evision.Mat.round(from_nx(tensor))
     |> reject_error()
     |> to_nx(out)

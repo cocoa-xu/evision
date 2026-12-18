@@ -1437,4 +1437,14 @@ defmodule Evision.Backend.Test do
       end
     end
   end
+
+  describe "ceil / floor / round on bf16" do
+    test "match Nx.BinaryBackend on bf16 tensors" do
+      t = Nx.tensor([0.0, 1.25, 1.5, -1.25, -1.5, 2.0, -2.0], type: :bf16)
+
+      for op <- [:ceil, :floor, :round] do
+        assert_same(apply(Nx, op, [ev(t)]), apply(Nx, op, [t]))
+      end
+    end
+  end
 end
