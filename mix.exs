@@ -989,6 +989,24 @@ defmodule Mix.Tasks.Compile.EvisionEmbedJs do
   end
 end
 
+defmodule Mix.Tasks.Compile.EvisionWx do
+  @moduledoc false
+  # Compiles Evision.Wx against Erlang/OTP's wx without making :wx a runtime dependency.
+  # Cross-compiled releases, such as Nerves firmware, would take wx from the host.
+  use Mix.Task
+
+  @impl true
+  def run(args) do
+    if Mix.target() == :host and "--no-optional-deps" not in args do
+      Mix.ensure_application!(:wx)
+    end
+
+    {:noop, []}
+  rescue
+    Mix.Error -> {:noop, []}
+  end
+end
+
 defmodule Evision.MixProject do
   use Mix.Project
   require Logger
@@ -1049,7 +1067,7 @@ defmodule Evision.MixProject do
       aliases: aliases(),
       elixirc_paths: elixirc_paths(),
       erlc_paths: erlc_paths(),
-      compilers: compilers,
+      compilers: [:evision_wx | compilers],
       source_url: Metadata.github_url(),
       description: description(),
       package: package(),
@@ -1128,11 +1146,8 @@ defmodule Evision.MixProject do
   end
 
   def application do
-    # Cross-compiled releases, such as Nerves firmware, would bundle the host's wx driver.
-    wx = if Mix.target() == :host, do: [wx: :optional], else: []
-
     [
-      extra_applications: [:logger, :inets, :ssl | wx],
+      extra_applications: [:logger, :inets, :ssl],
       mod: {Evision.Application, []}
     ]
   end

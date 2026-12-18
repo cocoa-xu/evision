@@ -2,7 +2,10 @@ defmodule Evision.Wx do
   @moduledoc """
   HighGui-style windows backed by Erlang's `:wx`.
 
-  Requires Erlang/OTP built with wxWidgets. Window names are global to the node.
+  Requires Erlang/OTP built with wxWidgets. evision does not add `:wx` to your
+  application or release: in a Mix project, list `:wx` in `:extra_applications`
+  (`wx: :optional` keeps the project building where Erlang/OTP has no wx).
+  Window names are global to the node.
 
   ```elixir
   img = Evision.imread("photo.jpg")
@@ -230,8 +233,16 @@ defmodule Evision.Wx do
   end
 
   defp check_wx! do
-    unless Code.ensure_loaded?(Evision.Wx.Server) do
-      raise RuntimeError, "Evision.Wx requires Erlang/OTP built with wxWidgets"
+    cond do
+      not Code.ensure_loaded?(Evision.Wx.Server) ->
+        raise RuntimeError, "Evision.Wx requires Erlang/OTP built with wxWidgets"
+
+      not Code.ensure_loaded?(:wx) ->
+        raise RuntimeError,
+              "Evision.Wx requires the :wx application: add :wx to :extra_applications in your mix.exs"
+
+      true ->
+        :ok
     end
   end
 end
