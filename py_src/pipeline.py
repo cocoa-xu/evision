@@ -724,7 +724,17 @@ class Pipeline(object):
             ]
         }
 
-        num_total_modules = sum([len(components) for s, components in all_modules.items()])
+        # Deprecated OpenCV 4 module names kept as aliases for compatibility
+        # and scheduled for removal in a future release.
+        deprecated_aliases = [
+            ('calib3d', 'calib'),
+            ('features2d', 'features'),
+            ('aruco', 'objdetect'),
+            ('barcode', 'objdetect'),
+            ('mcc', 'objdetect'),
+        ]
+
+        num_total_modules = sum([len(components) for s, components in all_modules.items()]) + len(deprecated_aliases)
         code = StringIO()
         code.write("ERL_NIF_TERM evision_cv_enabled_modules(ErlNifEnv *env, int argc, const ERL_NIF_TERM argv[]){\n")
         code.write(f"""    const size_t num_total_modules = {num_total_modules};
@@ -738,6 +748,17 @@ class Pipeline(object):
             for component in components:
                 code.write(f"""    keys[index] = evision::nif::atom(env, "{component}");
 #ifdef HAVE_OPENCV_{component.upper()}
+    values[index] = kAtomTrue;
+#else
+    values[index] = kAtomFalse;
+#endif
+    index++;
+""")
+
+        for old_name, new_name in deprecated_aliases:
+            code.write(f"""    // Deprecated alias for "{new_name}", will be removed in a future release.
+    keys[index] = evision::nif::atom(env, "{old_name}");
+#if defined(HAVE_OPENCV_{old_name.upper()}) || defined(HAVE_OPENCV_{new_name.upper()})
     values[index] = kAtomTrue;
 #else
     values[index] = kAtomFalse;
