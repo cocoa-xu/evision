@@ -20,6 +20,19 @@
   `Evision.QRCodeDetectorAruco.Params.qrcodedetectoraruco_params/0` to
   `params/0`. The old names still work as deprecated aliases
   ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+- `v1.2.0-rc.1` already shipped OpenCV 5.1.0 while keeping OpenCV 4 module
+  keys, so `:calib3d`, `:aruco`, `:barcode`, and `:mcc` always reported
+  `false`. `Evision.enabled_modules/0` (and `evision:enabled_modules/0`) now
+  exposes OpenCV 5.1 module names such as `:calib`, `:features`, `:geometry`,
+  `:objdetect`, and `:ptcloud`, and maps `:calib3d`, `:features2d`, `:aruco`,
+  `:barcode`, and `:mcc` as deprecated aliases to the real `:calib`,
+  `:features`, or `:objdetect` status. The old keys will be removed in a
+  future release ([#455](https://github.com/cocoa-xu/evision/pull/455),
+  [#464](https://github.com/cocoa-xu/evision/pull/464)).
+- Map-backed parameter structs such as `Filter2DParams` (used by
+  `Evision.filter2Dp/2,3`) and `cv::Moments` now reject non-map values instead
+  of silently falling back to defaults
+  ([#460](https://github.com/cocoa-xu/evision/pull/460)).
 
 ### Added
 
@@ -31,6 +44,16 @@
   `Evision.TriangleRasterizeSettings`, `Evision.MSTEdge`, `Evision.MatShape`,
   and `Evision.Detail.CameraParams`
   ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+- Added support for OpenCV 5.1's `CV_Bool` (`{:bool, 8}`, `:bool`) and
+  `CV_8F_E4M3FNUZ` (`{:f8_e4m3fnuz, 8}`, `:f8_e4m3fnuz`) matrix depths in
+  `Evision.Mat`, including `Evision.Mat.at/2` returning booleans for `CV_Bool`
+  and decoded floats for `CV_8F_E4M3FNUZ`
+  ([#461](https://github.com/cocoa-xu/evision/pull/461)).
+- `Evision.imdecodeanimation/1,2`, `Evision.imdecodeWithMetadata/2,3`, and
+  `Evision.imdecodemulti/2,3` now accept raw binaries directly in addition to
+  `Evision.Mat` buffers, matching the binary output of `imencodeanimation`,
+  `imencode`, and `imencodemulti`
+  ([#462](https://github.com/cocoa-xu/evision/pull/462)).
 
 ### Fixed
 
@@ -56,6 +79,35 @@
   such as `Evision.Detail.ImageFeatures.set_descriptors/2`, now works instead
   of failing with a type mismatch
   ([#457](https://github.com/cocoa-xu/evision/pull/457)).
+- Aligned the build and module configuration with OpenCV 5.1.0, including the
+  renamed and newly added modules
+  ([#455](https://github.com/cocoa-xu/evision/pull/455)).
+- `cv::MatShape` outputs from DNN shape queries (such as
+  `Evision.DNN.Net.getLayerShapes/1,2`) and `Evision.MatShape` methods now
+  convert to integer lists. Functions taking `MatShape` (such as
+  `Evision.DNN.Net.getFLOPS/3` and `getMemoryConsumption/3`) and
+  `Evision.MatShape` instance methods (such as `squeeze/1,2`, `flatten/1,2`,
+  and `reshape/2,3`) accept both integer lists and `Evision.MatShape` structs
+  ([#458](https://github.com/cocoa-xu/evision/pull/458),
+  [#467](https://github.com/cocoa-xu/evision/pull/467)).
+- Polymorphic `Feature2D` and `DescriptorMatcher` APIs (such as
+  `Evision.AffineFeature.create/1,2`, `Evision.Detail.computeImageFeatures2/2,3`,
+  and `Evision.SLAM.VisualOdometry.create/3,4`) now accept `Feature2D`, `ALIKED`,
+  `DISK`, `XFeat`, `BFMatcher`, `FlannBasedMatcher`, and `LightGlueMatcher`
+  instances ([#459](https://github.com/cocoa-xu/evision/pull/459)).
+- Fixed `Evision.filter2Dp/2,3` and `CV_PROP_RW` fields with default initializers
+  (such as `Filter2DParams.borderValue` and `KinFu` `pose`) so they are parsed
+  and passed without wrapping map types in `cv::Ptr`
+  ([#460](https://github.com/cocoa-xu/evision/pull/460)).
+- Fixed `Evision.Mat.round/1`, `ceil/1`, and `floor/1` on `:bf16`,
+  `:f8_e4m3fn`, and `:f8_e4m3fnuz` matrices, and routed `:bf16` tensors
+  through them in `Evision.Backend`, instead of returning the input unchanged
+  ([#465](https://github.com/cocoa-xu/evision/pull/465),
+  [#468](https://github.com/cocoa-xu/evision/pull/468)).
+- Removed the redundant `HAVE_OPENCV_DNN` guard around `vector_Ptr_CChecker`
+  in `evision_cchecker.hpp` so builds with `objdetect` enabled and `dnn`
+  disabled compile cleanly
+  ([#463](https://github.com/cocoa-xu/evision/pull/463)).
 
 ## v1.2.0-rc.1 (2026-11-26)
 
