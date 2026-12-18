@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Compatibility
+
+- evision no longer lists `:wx` as an optional application. In a Mix project,
+  `Evision.Wx` now raises unless the application lists `:wx` in
+  `:extra_applications`, and the application's releases include `:wx` only
+  then. Scripts and notebooks that use `Mix.install/2` need no change
+  ([#472](https://github.com/cocoa-xu/evision/pull/472)).
+
 ## v1.2.0-rc.2 (2026-12-18)
 
 Third release candidate for v1.2.0. Changes below are relative to
