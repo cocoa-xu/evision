@@ -233,6 +233,22 @@ gen_template_check_self = Template("""
     ${pname} _self_ = ${cvt}(self1);
 """)
 
+gen_template_matshape_check_self = Template("""
+    ERL_NIF_TERM self = argv[0];
+    ${cname} * self1 = 0;
+    ${cname} _self_owned_;
+    bool _self_from_value_ = false;
+    (void)_self_from_value_;
+    if (!evision_${name}_getp(env, self, self1)) {
+        if (!evision_to_safe(env, self, _self_owned_, ArgInfo("self", 0))) {
+            return failmsgp(env, "cannot get `${cname}` from `self`: mismatched type or invalid resource?");
+        }
+        self1 = &_self_owned_;
+        _self_from_value_ = true;
+    }
+    ${pname} _self_ = ${cvt}(self1);
+""")
+
 gen_template_safe_check_self = Template("""
     ERL_NIF_TERM self = argv[0];
     ${cname} self1;

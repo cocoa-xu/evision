@@ -621,7 +621,10 @@ class FuncVariant(object):
 
             if is_struct(self.spec_self, classname=self.classname):
                 _, struct_name = is_struct(self.spec_self, also_get='struct_name', classname=self.classname)
-                self.spec_self = f'{struct_name}.t()'
+                if struct_name == 'Evision.MatShape':
+                    self.spec_self = 'list(integer()) | Evision.MatShape.t()'
+                else:
+                    self.spec_self = f'{struct_name}.t()'
             else:
                 print(f'warning: {self.spec_self} should be a struct. classname={self.classname}. possible fix: change function is_struct accordingly in helper.py.')
                 self.spec_self = f'Evision.{self.spec_self}.t()'
@@ -709,7 +712,10 @@ class FuncVariant(object):
                 # if len(duplicated) >= 3 and duplicated[1] == duplicated[2]:
                 #     print("here", self.spec_self, "classname", self.classname)
                 ty = struct_name.replace('.', '_').lower()
-                self.spec_self = f'#{ty}'+'{}'
+                if ty == 'evision_matshape':
+                    self.spec_self = f'list(integer()) | #{ty}' + '{}'
+                else:
+                    self.spec_self = f'#{ty}'+'{}'
             else:
                 ty = self.spec_self.replace('.', '_').lower()
                 self.spec_self = f'#evision_{ty}' + '{}'
