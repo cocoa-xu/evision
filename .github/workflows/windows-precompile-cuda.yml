@@ -6,6 +6,14 @@ on:
       version:
         description: 'Version to release (or "dry-run" to build without uploading)'
         required: true
+      cuda_version:
+        description: 'Optional CUDA major to rebuild (e.g. 12 or 13)'
+        required: false
+        default: ''
+      cudnn_version:
+        description: 'Optional cuDNN major to rebuild (e.g. 8 or 9)'
+        required: false
+        default: ''
   push:
     tags:
       - 'v*'
@@ -87,10 +95,29 @@ jobs:
 
     name: x86_64-windows-msvc-cuda${{ matrix.pair.cuda_major }}-cudnn${{ matrix.pair.cudnn_major }}
     steps:
+      - name: Check matrix filter
+        id: filter
+        shell: bash
+        env:
+          FILTER_CUDA: ${{ inputs.cuda_version }}
+          FILTER_CUDNN: ${{ inputs.cudnn_version }}
+          PAIR_CUDA: ${{ matrix.pair.cuda_major }}
+          PAIR_CUDNN: ${{ matrix.pair.cudnn_major }}
+        run: |
+          if [ -n "${FILTER_CUDA}" ] && [ "${FILTER_CUDA}" != "${PAIR_CUDA}" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "${FILTER_CUDNN}" ] && [ "${FILTER_CUDNN}" != "${PAIR_CUDNN}" ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout
+        if: steps.filter.outputs.run == 'true'
         uses: actions/checkout@v7
 
       - name: Git Checkout
+        if: steps.filter.outputs.run == 'true'
         shell: bash
         run: |
           echo "$(pwd)"
@@ -99,17 +126,20 @@ jobs:
           cp -rf evision /c/evision
 
       - uses: erlef/setup-beam@v1
+        if: steps.filter.outputs.run == 'true'
         with:
           otp-version: ${{ matrix.pair.OTP_VERSION }}
           elixir-version: ${{ env.ELIXIR_VERSION }}
 
       - uses: ilammy/msvc-dev-cmd@v1
+        if: steps.filter.outputs.run == 'true'
         with:
           arch: x64
           vsversion: "2022"
 
       - name: Install CUDA with cudnn ${{ matrix.pair.cudnn_major }}
-        uses: cocoa-xu/cuda-toolkit@v0.7.2
+        if: steps.filter.outputs.run == 'true'
+        uses: cocoa-xu/cuda-toolkit@v0.7.3
         with:
           mirror: "https://mirrors.uwucocoa.moe/nvidia"
           use-github-cache: false
@@ -119,21 +149,25 @@ jobs:
       # check python version and their EOL
       # https://devguide.python.org/versions/
       - uses: actions/setup-python@v5
+        if: steps.filter.outputs.run == 'true'
         with:
           python-version: '3.12'
 
       - name: Get mix deps
+        if: steps.filter.outputs.run == 'true'
         shell: bash
         run: |
           cd C:/evision
           mix deps.get
 
       - uses: ./.github/actions/ccache
+        if: steps.filter.outputs.run == 'true'
         with:
           mode: restore
           name: x86_64-windows-msvc-cuda${{ matrix.pair.cuda_major }}-cudnn${{ matrix.pair.cudnn_major }}
 
       - name: Mix compile
+        if: steps.filter.outputs.run == 'true'
         shell: bash
         run: |
           cd C:/evision
@@ -141,6 +175,7 @@ jobs:
 
       - name: Create precompiled library
         id: precompile
+        if: steps.filter.outputs.run == 'true'
         shell: bash
         run: |
           export RUNNER_DIR=`pwd`
@@ -170,7 +205,7 @@ jobs:
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
 
       - uses: ./.github/actions/upload-release
-        if: ${{ github.event_name == 'push' || github.event.inputs.version != 'dry-run' }}
+        if: steps.filter.outputs.run == 'true' && (github.event_name == 'push' || github.event.inputs.version != 'dry-run')
         with:
           tag: "v${{ steps.precompile.outputs.version }}"
           files: |
@@ -178,6 +213,7 @@ jobs:
             artifacts/*.sha256
 
       - uses: ./.github/actions/ccache
+        if: steps.filter.outputs.run == 'true'
         with:
           mode: save
           name: x86_64-windows-msvc-cuda${{ matrix.pair.cuda_major }}-cudnn${{ matrix.pair.cudnn_major }}
